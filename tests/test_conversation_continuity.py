@@ -29,7 +29,9 @@ def test_calculator_replies(answer, key):
     result = game.respond(answer)
     assert result.message == responses.CUE_LINES[key]
     assert result.category == "intent_followup"
-    assert game.state.score == game.state.turn_count == 5
+    expected_score = 4 if key == "math_right" else 2
+    assert game.state.turn_count == 5
+    assert game.state.score == expected_score
     assert game.respond("56").category != "intent_followup"
 
 
@@ -160,14 +162,14 @@ def test_nostalgia():
 
 
 def test_only_the_actual_prompt_opens_a_followup():
-    for text, prompt, answer in [
-        ("nice one", responses.SUSPICIOUS_LINE, "No angle."),
-        ("you win", responses.LEAVING_LINE, "Not yet."),
+    for text, prompts, answer in [
+        ("nice one", {responses.SUSPICIOUS_LINE, responses.SUSPICIOUS_ALT_LINE}, "No angle."),
+        ("you win", {responses.LEAVING_LINE}, "Not yet."),
     ]:
         game = after()
         seen = set()
-        for _ in range(6):
-            asked = game.respond(text).message == prompt
+        for _ in range(8):
+            asked = game.respond(text).message in prompts
             seen.add(asked)
             assert (game.respond(answer).category == "intent_followup") == asked
         assert seen == {True, False}

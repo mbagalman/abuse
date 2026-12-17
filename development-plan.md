@@ -62,7 +62,7 @@ Safety verification is woven into **every** slice rather than isolated at the en
 | **1** | `SPEC-001` | Core loop, persona baseline, session state, rule precedence, `TurnResult` contract, and safe exit |
 | **2** | `SPEC-002` | Intent recognition, session memory, callbacks, typing/behavioral observations, and safe text-echoing |
 | **3** | [`SPEC-003`](./specs/003-fake-powershell.md) | Fake PowerShell exit (`PS C:\...>`) with a fictional filesystem, command interception, and meta-pranks |
-| **4** | [SPEC-004 draft](./specs/004-personality-and-scoring.md) | Non-linear personality states (`Smug`, `Annoyed`, `Defensive`, `Flustered`, `Suspicious`, `Bored`, and fleeting `Reluctantly Impressed`), meaningful scoring, and progression |
+| **4** | [`SPEC-004`](./specs/004-personality-and-scoring.md) | Non-linear personality states (`Smug`, `Annoyed`, `Defensive`, `Flustered`, `Suspicious`, `Bored`, and fleeting `Reluctantly Impressed`), meaningful scoring, and progression |
 | **5** | `SPEC-005` | Hidden Easter eggs (e.g., `LIST`), invisible achievements, running gags, and multiple endings |
 | **6** | `SPEC-006` | Terminal presentation polish (colors, cadence, subtle glitches) and 1981 Atari 800 / *S.A.M.* nostalgia touches |
 

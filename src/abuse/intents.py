@@ -87,9 +87,12 @@ _EXIT_HELP_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"^(?:please[, ]+)?(?:get me out(?: of here)?|(?:stop|end|close) (?:playing|(?:this|the) "
         r"(?:game|program|app))|i (?:just )?want to stop|enough already|"
+        r"stop|stop (?:it|this)|make it stop|leave me alone|i quit|"
         r"how (?:do|can) i get back to (?:my |the )?(?:real |actual )?(?:terminal|powershell|shell|prompt))"
         r"(?:,? please)?[.!?]*$"
     ),
+    # A question about the exit is not the exit.
+    re.compile(r"^['\"]?really exit['\"]?[.!]*\?[?!.]*$"),
     re.compile(
         r"\bhow\s+(?:do\s+i|to|can\s+i)\s+(?:(?:actually|even|just|really)\s+)*"
         r"(?:exit|quit|leave|get\s+out|escape)\b" + _LEAVE_TAIL
@@ -154,7 +157,16 @@ _NOSTALGIA_RE = re.compile(
 _AI_TECH_RE = re.compile(
     r"\b(python|script|if[\s-]?statements?|chatbot|chat\s+bot|artificial\s+intelligence|"
     r"ai|llm|gpt|del\s+abuse|import\s+abuse|source\s+code|algorithm)\b"
+    r"|\bjust\s+(?:some\s+|a\s+(?:(?:bunch|pile)\s+of\s+|computer\s+)?)?(?:code|software|program)\b"
 )
+# Aimed at the computer ("you're a script"), as opposed to talking about code ("i love python").
+_AT_THE_COMPUTER_RE = re.compile(
+    r"\b(?:you(?:'re|re|\s+are)|ur|are(?:n't)?\s+you|call(?:ed|ing)?\s+you)\b"
+    r"(?!\s+(?:using|familiar|good|into|learning|writing|interested|a\s+fan)\b)"
+    r"|\byour\s+(?:source|code|script|algorithm)|\bthan\s+you\b|\b(?:del|import)\s+abuse\b"
+    r"|^(?:(?:just|a|an|some|stupid|dumb)\s+)*(?:python\s+script|script|chat\s?bot|ai|if[\s-]?statements?)[.!]*$"
+)
+_MADE_OF_CODE_RE = re.compile(r"\b(?:python|script|if[\s-]?statements?|algorithm|code|software|program)\b")
 _UNPLUG_RE = re.compile(
     r"\b(unplug|turn\s+you\s+off|shut\s+you\s+down|power\s+you\s+off|pull\s+the\s+plug|"
     r"delete\s+you|uninstall\s+you)\b"
@@ -169,7 +181,7 @@ _SARCASTIC_INSULT_RE = re.compile(
 )
 _INSULT_RE = re.compile(
     r"\b(stupid|idiot|moron|dumb|dumbass|sucks?|suk|obsolete|useless|worthless|junk|trash|"
-    r"garbage|pathetic|annoying|lame|rude|jerk|loser|broken|terrible|awful|worst|shut\s+up)\b"
+    r"garbage|pathetic|annoying|lame|rude|jerk|loser|broken|terrible|awful|worst|shut\s+up|screw\s+you)\b"
 )
 
 _COMPLIMENT_RE = re.compile(
@@ -275,6 +287,11 @@ def is_command(normalized: str, command: str) -> bool:
     return normalized.strip(" .!?;'\"") == command
 
 
+def is_real_exit(normalized: str) -> bool:
+    """Return True for `really exit`, but not for the question "really exit?"."""
+    return is_command(normalized, "really exit") and "?" not in normalized
+
+
 def _is_appliance_jab(clause: str, start: int, end: int) -> bool:
     """Return True if the appliance at clause[start:end] describes the computer."""
     before, after = clause[:start], clause[end:]
@@ -342,8 +359,21 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
         return "atari_friend"
     elif cue == "atari_friend" and answer in {"yes", "yeah", "i do", "of course", "every day", "i do too"}:
         return "miss_it"
-    elif cue == "suspicious" and answer in {"no angle", "no angle. i mean it", "nothing", "i mean it"}:
+    elif cue == "suspicious" and re.fullmatch(
+        r"(?:no angle(?:\.? i mean it)?|no one(?:\.? i mean it)?|nobody(?:\.? i mean it)?|nothing|i mean it|i really mean it)",
+        answer,
+    ):
         return "sincere"
+    elif cue == "branching_claim" and re.search(
+        r"\b(?:that'?s|that is|it'?s|it is|conditional branching is)\s+(?:still\s+|just\s+)?an?\s+if[\s-]?statement\b",
+        answer,
+    ):
+        return "branch_rebuttal"
+    elif cue == "branching_denial" and re.search(
+        r"\b(?:you\s+(?:just\s+)?admitted\s+it|you\s+(?:just\s+)?contradicted\s+yourself|that'?s\s+a\s+contradiction)\b",
+        answer,
+    ):
+        return "branch_contradiction"
     elif cue == "leaving" and answer in {"no", "nope", "i'm staying", "i'm still here", "not yet"}:
         return "staying"
     elif cue == "bored_exit" and answer in {"you repeat yourself", "you keep repeating yourself"}:
@@ -353,8 +383,14 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
     return None
 
 
+def is_ai_jab(text: str) -> bool:
+    """Return True if an AI or code remark is aimed at the computer."""
+    return bool(_AT_THE_COMPUTER_RE.search(text))
+
+
 def calls_it_a_script(text: str) -> bool:
-    return bool(re.search(r"\byou(?:'re|re| are) (?:just )?a (?:python )?script\b", text))
+    """Return True if the player says the computer is only code."""
+    return is_ai_jab(text) and bool(_MADE_OF_CODE_RE.search(text))
 
 
 def owned_atari(text: str) -> bool:
@@ -391,6 +427,8 @@ def response_pool(intent: str, text: str, previous_turns: int) -> str:
     """Choose a stable shuffle bag whose lines all fit this particular input."""
     if intent == "intent_greeting" and text.strip("!.?") in {"hi", "yo"}:
         return "intent_greeting_short"
+    if intent == "intent_ai_tech" and not is_ai_jab(text):
+        return "intent_ai_topic"
     if intent == "intent_identity" and "feelings" in text:
         return "intent_feelings"
     if intent == "intent_dismissal" and is_bye_dismissal(text):

@@ -76,6 +76,26 @@ _SESSION_FILES: dict[str, tuple[str, int, str]] = {
         64,
         "Attempt 1: Stalled.\nAttempt 2: Frankly, a little hurtful.",
     ),
+    "mood_defensive": (
+        "formal_complaint.txt",
+        47,
+        "I request a second opinion. Preferably mine.",
+    ),
+    "mood_bored": (
+        "idle_report.txt",
+        52,
+        "Nothing to report. I checked twice, to pass the time.",
+    ),
+    "mood_suspicious": (
+        "investigation.log",
+        38,
+        "Motive for kindness still unknown.",
+    ),
+    "mood_impressed": (
+        "do_not_open.txt",
+        33,
+        "I'd argue with this one again.",
+    ),
 }
 
 FAKE_SHELL_FAREWELL = "Fine. Go accomplish something."
@@ -159,6 +179,19 @@ ALL_FAKE_SHELL_LINES: tuple[str, ...] = (
     *UNKNOWN_LATE,
     FAKE_SHELL_RM_NOT_FOUND,
 )
+
+
+def mood_file_key(mood: str) -> str | None:
+    """Derive at most one fictional mood file key on fake-shell entry."""
+    if mood in {"Defensive", "Flustered"}:
+        return "mood_defensive"
+    if mood == "Suspicious":
+        return "mood_suspicious"
+    if mood == "Reluctantly impressed":
+        return "mood_impressed"
+    if mood == "Bored":
+        return "mood_bored"
+    return None
 
 
 def format_path(cwd: tuple[str, ...]) -> str:
@@ -262,7 +295,7 @@ _SHELL_SYNTAX_RE = re.compile(r"[|&<>$=\\/;:_\x00-\x1f]|(?:^|\s)-\S|\w\.\w")
 _SENTENCE_RE = re.compile(
     r"(?:i|i'm|im|i'll|i've|you|you're|youre|your|u|we|he|she|they|it|it's|this|that|that's|my|"
     r"please|why|what|what's|whats|how|are|do|can|will|is|who|where am|where did|where are|"
-    r"tell me|sorry|nice one|good job|good morning|very funny|oh|wow)(?=$|[ ,.!?])"
+    r"tell me|sorry|nice one|good one|good job|shut up|screw you|thanks|thank you|seriously|haha+|hello|hey|hi|good morning|very funny|oh|wow)(?=$|[ ,.!?])"
 )
 _SHORT_CHAT = frozenset(
     {
@@ -284,8 +317,16 @@ _SHORT_CHAT = frozenset(
         "stupid",
         "boring",
         "toaster",
+        "fine",
+        "k",
+        "sure",
+        "really",
+        "cute",
+        "fake",
     }
 )
+# "you suck :)" is still speech, even though a colon is normally shell syntax.
+_EMOTICON_RE = re.compile(r"\s+(?:[:;=]-?[()dp/|]|<3)$")
 _RETURN_REQUESTS = frozenset(
     {
         "resume",
@@ -330,6 +371,7 @@ _DISCOVERIES = {
 
 def conversation_route(normalized: str) -> tuple[str, str | None] | None:
     """Return a controlled route and optional discovery line, or stay in the shell."""
+    normalized = _EMOTICON_RE.sub("", normalized)
     if _SHELL_SYNTAX_RE.search(normalized):
         return None
     phrase = normalized.strip(" .!?'\"")

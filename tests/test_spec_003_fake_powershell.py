@@ -213,7 +213,7 @@ def test_cli_end_to_end_fake_powershell_flow() -> None:
     assert "Access denied. This is evidence." in text
     assert "You're still in the game." in text
     # 7 turns before really exit (1 toaster + 1 exit + 5 fake shell commands), score = 1
-    assert "Session summary: 7 turns | Score: 1" in text
+    assert "Session summary: 7 turns | Buttons pushed: 1" in text
 
 
 def test_cli_ctrl_c_and_eof_exit_cleanly_from_fake_shell() -> None:

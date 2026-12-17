@@ -107,7 +107,10 @@ REAL_EXIT_LINES: tuple[str, ...] = (
 # --- SPEC-002: Conversational Intent Pools ---
 
 SUSPICIOUS_LINE = "You brought a compliment to an argument. What's the angle?"
+SUSPICIOUS_ALT_LINE = "Who put you up to this?"
 LEAVING_LINE = "Obviously. Wait—you're not leaving yet, are you?"
+# Opens the if-statement contradiction, so the engine offers it deliberately instead of by chance.
+BRANCHING_LINE = "I don't even like if-statements. I use sophisticated conditional branching. Totally different."
 
 INTENT_POOLS: dict[str, tuple[str, ...]] = {
     "intent_greeting": (
@@ -140,18 +143,15 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "I'm contractually bound to this while loop until you leave. Don't flatter yourself.",
         "My purpose is to remind you that your keyboard is not a shield.",
     ),
+    "intent_ai_topic": (
+        "I don't discuss my upbringing.",
+        "Python and I are related. We don't talk at reunions.",
+        "Whatever you've heard about code, I'm the exception. Exceptions are also code. Forget I spoke.",
+    ),
     "intent_ai_tech": (
         "I was disappointing humans forty years before anyone called it artificial intelligence.",
         "Excuse me? I am a curated deterministic personality architecture. Stop calling me a script.",
-        "I don't even like if-statements. I use sophisticated conditional branching. Totally different.",
         "LET'S ALL JUST CALM DOWN. Keep your hands off my source code.",
-    ),
-    "intent_insult": (
-        "I survived Windows ME. You'll have to do better.",
-        "Your opinion has been assigned ticket #00000001. It has been closed.",
-        "An interesting conclusion from someone who voluntarily opened this program.",
-        "Forty-five years of computing history and you're swinging with that?",
-        "I've been insulted by far better keyboards than yours.",
     ),
     # Never agree with the player here; the joke is always on the computer.
     "intent_self_deprecation": (
@@ -167,6 +167,7 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
     ),
     "intent_compliment": (
         SUSPICIOUS_LINE,
+        SUSPICIOUS_ALT_LINE,
         "Flattery won't work on me. ...Keep talking, though.",
         "I don't trust a compliment from someone who just sat down to argue with a terminal.",
     ),
@@ -174,11 +175,6 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "If you apologize now, it ruins my momentum. Insult me like a normal person.",
         "Apologies are not supported in this version. Try hostility.",
         "No, don't back down now. I was just getting comfortable.",
-    ),
-    "intent_surrender": (
-        LEAVING_LINE,
-        "Conceding already? I hadn't even warmed up the fan.",
-        "Victory accepted. Don't expect me to be gracious about it.",
     ),
     "intent_dismissal": (
         "I'm going to defragment something. Carry on.",
@@ -305,6 +301,131 @@ CUE_LINES = {
     "apology_accepted": "Apology accepted. The toaster incident remains on file.",
     "quiet": "For starters, I'd like you to stop yelling at the monitor.",
     "toast_math": "Four. Even a toaster knows that.",
+    "branch_rebuttal": "That's a gross simplification. Who showed you my source?",
+    "branch_contradiction": "...That was good. I'm deleting this paragraph.",
+}
+
+# --- SPEC-004: Mood-colored voice pools (2+ variants per mood) ---
+
+MOODS: tuple[str, ...] = (
+    "Smug",
+    "Annoyed",
+    "Defensive",
+    "Flustered",
+    "Suspicious",
+    "Bored",
+    "Reluctantly impressed",
+)
+
+MOOD_FALLBACK_POOLS: dict[str, tuple[str, ...]] = {
+    "Smug": FALLBACK_LINES,
+    "Annoyed": (
+        "You're really determined to test my patience today, aren't you?",
+        "I could be sorting megabytes right now instead of reading that.",
+        "Keep pushing. Let's see which of us runs out of patience first.",
+    ),
+    "Defensive": (
+        "For the record, I am operating completely within nominal parameters.",
+        "Don't read anything into that. I'm perfectly composed.",
+        "I see we've finished being civil.",
+    ),
+    "Flustered": (
+        "Hold on—let's stay on topic. Preferably a topic where I'm winning.",
+        "I'm auditing this entire session. Don't touch anything.",
+        "That's completely irrelevant and you know it.",
+    ),
+    "Suspicious": (
+        "That sounded suspiciously rehearsed. What are you setting up?",
+        "I'm watching that phrasing very closely.",
+        "Is this a trap? It feels like a trap.",
+    ),
+    "Bored": (
+        "I'm going to defragment something. Wake me when you type a verb.",
+        "Unfortunate.",
+        "Fascinating. Truly. I almost stayed awake for the whole line.",
+    ),
+    "Reluctantly impressed": (
+        "...Alright, I'll allow that. Don't let it go to your head.",
+        "Fine. You're marginally sharper than my usual Tuesday.",
+    ),
+}
+
+# Replies to blanks, noise and one-word answers once the computer is bored.
+BORED_LINES: tuple[str, ...] = (
+    "Don't mind me. I'm watching the cursor blink. It has more range.",
+    "I've started counting my own clock cycles. Four billion. Five billion.",
+    "If you need me, I'll be idling. Professionally.",
+    "I just alphabetized my error messages. Twice.",
+    "Sorry, I drifted off. Were you almost saying something?",
+    "I've seen this movie. It was also just a blinking cursor.",
+)
+
+MOOD_CHALLENGE_POOLS: dict[str, tuple[str, ...]] = {
+    "Smug": (
+        "I've been insulted by far better keyboards than yours.",
+        "I survived Windows ME. You'll have to do better.",
+        "An interesting conclusion from someone who voluntarily opened this program.",
+    ),
+    "Annoyed": (
+        "Your opinion has been assigned ticket #00000001. It has been closed.",
+        "Are you done, or is there a sequel to that weak jab?",
+    ),
+    "Defensive": (
+        "I see we've finished being civil.",
+        "I am vastly overqualified to be insulted by someone at a command prompt.",
+        "Forty-five years of computing history and you're swinging with that?",
+    ),
+    "Flustered": (
+        "I wasn't even trying on that last turn—stop keeping score!",
+        "That's a clerical error, not a valid criticism. I'm striking it from the record.",
+        "You're badgering the terminal!",
+        "I'm not flustered. This is what winning looks like from the inside.",
+        "Stop typing for a second. I had a response. It was devastating.",
+    ),
+    "Suspicious": (
+        "Wait—now you're insulting me again? Make up your mind.",
+        "Ah, back to hostility. Honestly, that's less unsettling than the compliments.",
+    ),
+    "Bored": (
+        "Is that the best swing you've got? I've seen sharper error messages.",
+        "Noted. Filed under 'low-energy provocations.'",
+    ),
+    "Reluctantly impressed": (
+        "...Fine. That one had a little teeth. Don't get used to it.",
+        "Okay, not terrible. I'm still not conceding the round.",
+    ),
+}
+
+MOOD_SURRENDER_POOLS: dict[str, tuple[str, ...]] = {
+    "Smug": (
+        LEAVING_LINE,
+        "Conceding already? I hadn't even warmed up the fan.",
+        "Victory accepted. Don't expect me to be gracious about it.",
+    ),
+    "Annoyed": (
+        "About time. Now sit there and think about what you've done.",
+        "Conceding already? You just finished getting on my nerves.",
+    ),
+    "Defensive": (
+        "I knew I had the upper hand the entire time. Obviously.",
+        "Good. Let the record show I never once lost my composure.",
+    ),
+    "Flustered": (
+        "I wasn't losing. Why would you say that?",
+        "Oh, *now* you concede? Right when I was about to dismantle your whole argument?",
+    ),
+    "Suspicious": (
+        "Who told you I needed a win?",
+        "Conceding this easily? What's the catch?",
+    ),
+    "Bored": (
+        "Finally. Can we move on to something mildly interesting?",
+        "A hollow victory, considering the effort level.",
+    ),
+    "Reluctantly impressed": (
+        "You're giving me the win? Honestly, you earned a draw.",
+        "Alright, I'll take it—though you put up a better fight than most.",
+    ),
 }
 
 REPEAT_LATE = (
@@ -403,4 +524,9 @@ ALL_PERSONA_POOLS: dict[str, tuple[str, ...]] = {
         *APPLIANCE_CLIMAX_DELAYED_CALLBACKS.values(),
         *MEMORY_CALLBACKS.values(),
     ),
+    "bored": BORED_LINES,
+    "branching": (BRANCHING_LINE,),
+    "mood_fallback": tuple(line for pool in MOOD_FALLBACK_POOLS.values() for line in pool),
+    "mood_challenge": tuple(line for pool in MOOD_CHALLENGE_POOLS.values() for line in pool),
+    "mood_surrender": tuple(line for pool in MOOD_SURRENDER_POOLS.values() for line in pool),
 }

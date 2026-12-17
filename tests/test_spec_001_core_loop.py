@@ -32,8 +32,8 @@ def test_startup_opening_does_not_increment_turn_count() -> None:
 
 def test_normal_turn_increments_turn_and_score() -> None:
     engine = Engine(rng=random.Random(42))
-    result = engine.respond("The sky looks unusually purple tonight.")
-    assert result.category == "fallback"
+    result = engine.respond("Hello there.")
+    assert result.category == "intent_greeting"
     assert result.score_delta == 1
     assert result.should_exit is False
     assert result.message
@@ -71,7 +71,7 @@ def test_long_input_roasts_without_echoing_or_polluting_repeat_memory() -> None:
     assert res2.category == "long_input"
     assert engine.state.last_non_empty_input == "short"
     assert engine.state.turn_count == 3
-    assert engine.state.score == 1
+    assert engine.state.score == 0
 
 
 def test_immediate_repetition_is_case_and_whitespace_insensitive() -> None:
@@ -86,7 +86,7 @@ def test_immediate_repetition_is_case_and_whitespace_insensitive() -> None:
     # Punctuation is preserved so "purple clouds?" is distinct from "purple clouds"
     assert punctuation_diff.category == "intent_question"
     assert engine.state.turn_count == 3
-    assert engine.state.score == 2
+    assert engine.state.score == 1
 
 
 def test_exit_attempts_refuse_then_reveal_really_exit_on_third() -> None:
@@ -140,7 +140,7 @@ def test_really_exit_exits_without_incrementing_turn_count() -> None:
     assert result.score_delta == 0
     assert engine.state.turn_count == 2
     assert "2 turns" in result.message
-    assert "Score: 2" in result.message
+    assert "Buttons pushed: 1" in result.message
 
 
 def test_shuffle_bag_eliminates_repeats_across_twenty_turns_and_boundary() -> None:
@@ -186,7 +186,7 @@ def test_cli_runs_banner_turns_and_real_exit() -> None:
 
     assert code == 0
     assert "ABUSE (21st-Century Edition)" in text
-    assert "Session summary: 1 turn | Score: 1" in text
+    assert "Session summary: 1 turn | Buttons pushed: 1" in text
 
 
 def test_cli_eof_exits_cleanly() -> None:

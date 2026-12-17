@@ -111,7 +111,7 @@ def test_discovery_gets_one_punchline(line):
     assert result.category == "shell_discovery"
     assert result.message and "\n" not in result.message
     assert game.prompt == "> "
-    assert game.state.score == result.score_delta == 1
+    assert game.state.score == result.score_delta == 5
     assert game.state.turn_count == 2
 
 

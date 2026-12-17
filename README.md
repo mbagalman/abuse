@@ -20,6 +20,10 @@ abuse
 
 To run it without installing, set `PYTHONPATH` to `src` and run `python -m abuse`.
 
+## Keep score
+
+When you leave, the game tells you how many **buttons you pushed**: how many different ways you got a reaction. Repeating yourself earns nothing. Catching the computer in a contradiction earns the most.
+
 ## Leave
 
 Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke. Ask for `help` or say "I want to leave" for the real instructions. If the prompt changes, type `back` to keep playing. Don't paste private information into the game.

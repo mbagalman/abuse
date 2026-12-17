@@ -147,6 +147,8 @@ Use separate response pools for short greetings, questions about feelings, numer
 
 ## 7. Scoring Under SPEC-002
 
+> Replaced in v0.4.0 by [SPEC-004](./004-personality-and-scoring.md).
+
 Retain simple participation scoring until `SPEC-004`:
 * `+1` for ordinary valid conversational turns (recognized intents, multi-turn combos, in-intent callbacks, behavioral observations, and generic fallback).
 * `0` for `empty`, `long_input`, `repeat`, `exit_attempt`, `exit_help`, `real_exit`, and `safety_*`.

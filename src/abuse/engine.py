@@ -1,4 +1,4 @@
-"""Pure conversational state machine for SPEC-001 through SPEC-003."""
+"""Pure conversational state machine for SPEC-001 through SPEC-004."""
 
 from __future__ import annotations
 
@@ -16,6 +16,11 @@ from abuse.intents import (
 MAX_INPUT_LENGTH = 500
 CALLBACK_MIN_GAP = 3
 CALLBACK_COOLDOWN = 3
+
+# The reply is chosen after the mood moves on, so these moods would never be heard without
+# carrying them into it: an insult always ends them, and the last two end on any reply.
+_MOODS_AN_INSULT_INTERRUPTS = frozenset({"Smug", "Suspicious", "Bored", "Reluctantly impressed"})
+_BRIEF_MOODS = frozenset({"Bored", "Reluctantly impressed"})
 
 
 @dataclass(frozen=True)
@@ -60,14 +65,23 @@ class SessionState:
     in_fake_shell: bool = False
     fake_shell_cwd: tuple[str, ...] = ()
     fake_shell_used: bool = False
+    fake_shell_mood_file: str | None = None
     unknown_commands: int = 0
+    script_jabs: int = 0
+    mood: str = "Smug"
+    low_effort_streak: int = 0
+    last_turn_provocation: bool = False
+    neutral_turn_streak: int = 0
+    credited_topics: set[str] = field(default_factory=set)
+    credited_bonuses: set[str] = field(default_factory=set)
+    last_event_id: str | None = None
     last_response_indices: dict[str, int] = field(default_factory=dict)
     shuffle_bags: dict[str, list[int]] = field(default_factory=dict)
     memory: SessionMemory = field(default_factory=SessionMemory)
 
 
 class Engine:
-    """Deterministic conversational engine for SPEC-001 through SPEC-003."""
+    """Deterministic conversational engine for SPEC-001 through SPEC-004."""
 
     def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng if rng is not None else random.Random()
@@ -94,6 +108,12 @@ class Engine:
         self.state.last_response_indices[category] = chosen
         return pool[chosen]
 
+    def _pick_low_effort(self, mood: str, category: str, pool: tuple[str, ...]) -> str:
+        """Answer a low-effort turn, letting boredom show once it sets in."""
+        if mood == "Bored":
+            return self._pick("bored", responses.BORED_LINES)
+        return self._pick(category, pool)
+
     def opening(self) -> TurnResult:
         """Return the opening jab without incrementing turn_count."""
         return TurnResult(
@@ -106,7 +126,7 @@ class Engine:
     def format_summary(self) -> str:
         """Return a concise session summary string."""
         turn_label = "turn" if self.state.turn_count == 1 else "turns"
-        return f"Session summary: {self.state.turn_count} {turn_label} | Score: {self.state.score}"
+        return f"Session summary: {self.state.turn_count} {turn_label} | Buttons pushed: {self.state.score}"
 
     @property
     def prompt(self) -> str:
@@ -116,23 +136,111 @@ class Engine:
         return "> "
 
     def _shell_records(self) -> set[str]:
-        """Expose only authored event keys to the simulation."""
+        """Expose only authored event keys and fixed mood file key to the simulation."""
         mem = self.state.memory
         records = mem.appliance_grudges | mem.event_turns.keys()
         if mem.silent_turns >= 2:
             records.add("silence")
         if self.state.exit_attempts >= 2:
             records.add("escape")
+        if self.state.fake_shell_mood_file is not None:
+            records.add(self.state.fake_shell_mood_file)
         return records
 
     def _leave_fake_shell(self) -> None:
         self.state.in_fake_shell = False
         self.state.fake_shell_cwd = ()
+        self.state.fake_shell_mood_file = None
+
+    def _break_streaks(self) -> None:
+        """Reset conversational streaks (used by controls and interrupts)."""
+        self.state.low_effort_streak = 0
+        self.state.last_turn_provocation = False
+        self.state.neutral_turn_streak = 0
+
+    def _award_points(
+        self,
+        *,
+        bonus_key: str | None = None,
+        bonus_points: int = 0,
+        topic_key: str | None = None,
+    ) -> int:
+        """Compute non-stacking SPEC-004 score delta and record credited keys."""
+        if bonus_key is not None:
+            if bonus_key not in self.state.credited_bonuses:
+                self.state.credited_bonuses.add(bonus_key)
+                if topic_key is not None:
+                    self.state.credited_topics.add(topic_key)
+                return bonus_points
+            return 0
+        if topic_key is not None and topic_key not in self.state.credited_topics:
+            self.state.credited_topics.add(topic_key)
+            return 1
+        return 0
+
+    def _update_mood(
+        self,
+        event_id: str,
+        *,
+        is_provocation: bool = False,
+        is_low_effort: bool = False,
+        shouted: bool = False,
+        is_repeat: bool = False,
+        is_compliment: bool = False,
+        is_defensive_trigger: bool = False,
+        fresh_five: bool = False,
+        fresh_sincere: bool = False,
+        is_branch_rebuttal: bool = False,
+    ) -> str:
+        """Apply SPEC-004 first-match mood transition rules and return the new mood."""
+        prev_mood = self.state.mood
+        prev_provocation = self.state.last_turn_provocation
+
+        if is_low_effort:
+            self.state.low_effort_streak += 1
+        else:
+            self.state.low_effort_streak = 0
+
+        triggered = True
+        if fresh_five or fresh_sincere:
+            new_mood = "Reluctantly impressed"
+        elif (
+            prev_mood in {"Defensive", "Flustered"} and prev_provocation and is_provocation
+        ) or is_branch_rebuttal:
+            new_mood = "Flustered"
+        elif is_low_effort and self.state.low_effort_streak >= 3:
+            new_mood = "Bored"
+        elif shouted or is_repeat:
+            new_mood = "Annoyed"
+        elif is_compliment:
+            new_mood = "Suspicious"
+        elif is_defensive_trigger:
+            new_mood = "Defensive"
+        elif prev_mood in {"Reluctantly impressed", "Bored"}:
+            new_mood = "Smug"
+        else:
+            triggered = False
+            if self.state.neutral_turn_streak + 1 >= 2:
+                new_mood = "Smug"
+                self.state.neutral_turn_streak = 0
+            else:
+                new_mood = prev_mood
+                self.state.neutral_turn_streak += 1
+
+        if triggered:
+            self.state.neutral_turn_streak = 0
+
+        self.state.mood = new_mood
+        self.state.last_turn_provocation = is_provocation
+        self.state.last_event_id = event_id
+        return new_mood
 
     def _enter_support_mode(self) -> None:
-        """Enter support mode and drop pending joke setups and any fake shell prank."""
+        """Enter support mode, reset mood/streaks, drop pending jokes and fake shell."""
         self.state.in_support_mode = True
         self._leave_fake_shell()
+        self.state.mood = "Smug"
+        self._break_streaks()
         self.state.last_non_empty_input = None
         old = self.state.memory
         self.state.memory = SessionMemory(
@@ -145,6 +253,7 @@ class Engine:
         if is_distress_input(normalized):
             first_trigger = not self.state.in_support_mode
             self._enter_support_mode()
+            self.state.last_event_id = "safety_support"
             message = (
                 responses.SUPPORT_INITIAL_MESSAGE
                 if first_trigger
@@ -154,12 +263,14 @@ class Engine:
 
         if is_grief_input(normalized):
             self._enter_support_mode()
+            self.state.last_event_id = "safety_grief"
             return TurnResult(message=responses.SUPPORT_GRIEF_MESSAGE, category="safety_grief")
 
         if not self.state.in_support_mode:
             return None
 
-        if intents.is_command(normalized, "really exit"):
+        if intents.is_real_exit(normalized):
+            self.state.last_event_id = "real_exit"
             return TurnResult(
                 message=responses.SUPPORT_EXIT_MESSAGE,
                 category="real_exit",
@@ -167,10 +278,12 @@ class Engine:
             )
         if intents.is_command(normalized, "resume"):
             self.state.in_support_mode = False
+            self.state.last_event_id = "support_resume"
             return TurnResult(
                 message=responses.SUPPORT_RESUME_MESSAGE,
                 category="support_resume",
             )
+        self.state.last_event_id = "safety_support"
         return TurnResult(
             message=responses.SUPPORT_FOLLOWUP_MESSAGE,
             category="safety_support",
@@ -180,7 +293,9 @@ class Engine:
         """Handle real exit, explicit exit help, and standard exit/quit attempts."""
         mem = self.state.memory
 
-        if intents.is_command(normalized, "really exit"):
+        if intents.is_real_exit(normalized):
+            self._break_streaks()
+            self.state.last_event_id = "real_exit"
             parting = self._pick("real_exit", responses.REAL_EXIT_LINES)
             return TurnResult(
                 message=f"{parting}\n{self.format_summary()}",
@@ -196,6 +311,8 @@ class Engine:
                 self.state.last_non_empty_input = normalized
             mem.consecutive_repeat_count = 0
             mem.last_bot_cue = None
+            self._break_streaks()
+            self.state.last_event_id = "exit_help"
             if asked_for_help and self.state.in_fake_shell:
                 return TurnResult(message=fake_shell.FAKE_SHELL_HELP, category="fake_shell")
             return TurnResult(
@@ -212,10 +329,17 @@ class Engine:
             mem.consecutive_repeat_count = 0
             mem.last_bot_cue = None
             mem.event_turns["exit_attempt"] = self.state.turn_count
+            self._break_streaks()
+            self.state.last_event_id = "exit_attempt"
 
             was_in_shell = self.state.in_fake_shell
             self._leave_fake_shell()
             bored_turn = mem.event_turns.get("bored")
+
+            # Second ordinary exit attempt shifts mood to Annoyed (never overrides reveal/stall/help).
+            if self.state.exit_attempts == 2:
+                self.state.mood = "Annoyed"
+
             # 3rd+ exit attempt ALWAYS reveals mandatory exit instructions.
             if self.state.exit_attempts >= 3:
                 msg = self._pick("exit_discovery", responses.EXIT_DISCOVERY_LINES)
@@ -234,6 +358,7 @@ class Engine:
             elif not self.state.fake_shell_used:
                 self.state.in_fake_shell = True
                 self.state.fake_shell_used = True
+                self.state.fake_shell_mood_file = fake_shell.mood_file_key(self.state.mood)
                 msg = fake_shell.FAKE_SHELL_FAREWELL
             else:
                 msg = self._pick("exit_attempt", responses.EXIT_ATTEMPT_LINES)
@@ -251,13 +376,21 @@ class Engine:
             mem.last_intent = None
             cue, mem.last_bot_cue = mem.last_bot_cue, None
             if cue == "need_a_second":
+                delta = self._award_points(
+                    bonus_key="vista_pause",
+                    bonus_points=3,
+                    topic_key="vista_pause",
+                )
+                self.state.score += delta
+                self._update_mood("vista_pause")
                 return TurnResult(
                     message=responses.VISTA_EMPTY_FOLLOWUP,
                     category="empty",
-                    score_delta=0,
+                    score_delta=delta,
                 )
+            mood = self._update_mood("empty", is_low_effort=True)
             return TurnResult(
-                message=self._pick("empty", responses.EMPTY_LINES),
+                message=self._pick_low_effort(mood, "empty", responses.EMPTY_LINES),
                 category="empty",
             )
 
@@ -265,6 +398,8 @@ class Engine:
             self.state.turn_count += 1
             mem.last_intent = None
             mem.last_bot_cue = None
+            self._break_streaks()
+            self.state.last_event_id = "long_input"
             return TurnResult(
                 message=self._pick("long_input", responses.LONG_INPUT_LINES),
                 category="long_input",
@@ -272,21 +407,30 @@ class Engine:
 
         return None
 
-    def _handle_appliance(self, appliance: str, normalized: str, shouted: bool) -> TurnResult:
+    def _handle_appliance(
+        self,
+        appliance: str,
+        normalized: str,
+        shouted: bool,
+        *,
+        literal_repeat: bool = False,
+    ) -> TurnResult:
         """Handle thematic appliance mentions with escalating payoff and retirement."""
         mem = self.state.memory
         turn = self.state.turn_count + 1
         mem.appliance_grudges.add(appliance)
 
+        already_retired = appliance in mem.retired_appliances
         if mem.appliance_type == appliance:
             mem.appliance_mentions += 1
         else:
             mem.appliance_type = appliance
             mem.appliance_mentions = 1
             mem.appliance_first_turn = turn
-            mem.appliance_climax_reached = appliance in mem.retired_appliances
+            mem.appliance_climax_reached = already_retired
         mem.appliance_last_turn = turn
 
+        escalating = not mem.appliance_climax_reached
         seq = responses.APPLIANCE_SEQUENCES[appliance]
         cue = None
         if mem.appliance_climax_reached:
@@ -307,7 +451,15 @@ class Engine:
         if shouted and not mem.appliance_climax_reached:
             msg = f"{responses.SHOUT_PREFIX}{msg}"
 
-        return self._scored_turn(normalized, "intent_appliance", msg, cue)
+        topic = None if literal_repeat else f"appliance:{appliance}"
+        delta = self._award_points(topic_key=topic)
+        self._update_mood(
+            f"appliance:{appliance}",
+            is_provocation=escalating,
+            shouted=shouted,
+            is_defensive_trigger=True,
+        )
+        return self._commit_turn(normalized, "intent_appliance", msg, delta, cue)
 
     def _handle_literal_repeat(self, normalized: str, shouted: bool) -> TurnResult | None:
         """Handle literal repetition (unless thematic appliance escalation is still active)."""
@@ -316,16 +468,17 @@ class Engine:
             self.state.memory.consecutive_repeat_count = 0
             return None
 
-        # Let active thematic appliance gag escalate to climax even on literal repeats.
+        # Let active thematic appliance gag escalate to climax even on literal repeats (0 pts).
         appliance = intents.detect_appliance(normalized)
         if appliance is not None and not self.state.memory.appliance_climax_reached:
-            return self._handle_appliance(appliance, normalized, shouted)
+            return self._handle_appliance(appliance, normalized, shouted, literal_repeat=True)
 
         mem = self.state.memory
         self.state.turn_count += 1
         mem.consecutive_repeat_count += 1
         mem.last_bot_cue = None
         mem.last_intent = None
+        self._update_mood("repeat", is_low_effort=True, shouted=shouted, is_repeat=True)
         idx = mem.consecutive_repeat_count - 1
         return TurnResult(
             message=(
@@ -388,10 +541,17 @@ class Engine:
             return use("compliment", responses.MEMORY_CALLBACKS["compliment"])
         return None
 
-    def _scored_turn(self, text: str, category: str, message: str, cue: str | None = None) -> TurnResult:
-        """Commit one ordinary turn, expiring any unconsumed prompt."""
+    def _commit_turn(
+        self,
+        text: str,
+        category: str,
+        message: str,
+        score_delta: int,
+        cue: str | None = None,
+    ) -> TurnResult:
+        """Commit one ordinary turn with a single score update."""
         self.state.turn_count += 1
-        self.state.score += 1
+        self.state.score += score_delta
         # Even a conversational line at a simulated prompt may contain private arguments.
         if not self.state.in_fake_shell:
             self.state.last_non_empty_input = text
@@ -404,10 +564,50 @@ class Engine:
             mem.event_turns["bored"] = self.state.turn_count
         elif category == "intent_ai_tech" and intents.calls_it_a_script(text):
             mem.event_turns["script"] = self.state.turn_count
-        return TurnResult(message=message, category=category, score_delta=1)
+        return TurnResult(message=message, category=category, score_delta=score_delta)
+
+    def _handle_followup(self, reply: str, normalized: str, shouted: bool) -> TurnResult:
+        """Handle immediate cue follow-ups with SPEC-004 bonus scoring and moods."""
+        cue_map: dict[str, str | None] = {
+            "toast_order": "toast_order",
+            "atari_friend": "atari_friend",
+            "branch_rebuttal": "branching_denial",
+        }
+        next_cue = cue_map.get(reply)
+
+        bonus_map: dict[str, tuple[str, int, str]] = {
+            "branch_contradiction": ("branch_contradiction", 5, "intent_ai_tech"),
+            "branch_rebuttal": ("branch_rebuttal", 3, "intent_ai_tech"),
+            "math_right": ("calc_answer", 3, "appliance:calculator"),
+            "toast_order": ("toast_order", 3, "appliance:toaster"),
+            "sincere": ("sincere_compliment", 3, "intent_compliment"),
+        }
+
+        if reply in bonus_map:
+            b_key, b_pts, t_key = bonus_map[reply]
+            delta = self._award_points(bonus_key=b_key, bonus_points=b_pts, topic_key=t_key)
+        else:
+            delta = self._award_points(topic_key=f"followup:{reply}")
+
+        self._update_mood(
+            f"followup:{reply}",
+            is_provocation=reply in {"branch_rebuttal", "branch_contradiction"},
+            shouted=shouted,
+            fresh_five=(delta == 5),
+            fresh_sincere=(reply == "sincere" and delta == 3),
+            is_branch_rebuttal=(reply == "branch_rebuttal"),
+        )
+        return self._commit_turn(normalized, "intent_followup", responses.CUE_LINES[reply], delta, next_cue)
+
+    def _offers_contradiction(self, normalized: str) -> bool:
+        """Open the if-statement joke on every other script jab until the player takes the bait."""
+        if not intents.calls_it_a_script(normalized) or "branch_rebuttal" in self.state.credited_bonuses:
+            return False
+        self.state.script_jabs += 1
+        return self.state.script_jabs % 2 == 1
 
     def _handle_intent(self, intent: str, normalized: str, shouted: bool) -> TurnResult:
-        """Handle recognized intents, multi-turn combos and contextual callbacks."""
+        """Handle recognized intents, multi-turn combos, mood voice, and callbacks."""
         mem = self.state.memory
         if intent == "intent_appliance":
             appliance = intents.detect_appliance(normalized)
@@ -416,33 +616,77 @@ class Engine:
 
         if intent == "intent_apology":
             if mem.last_bot_cue == "requested_apology":
-                return self._scored_turn(normalized, intent, responses.CUE_LINES["apology_accepted"])
+                delta = self._award_points(topic_key=intent)
+                self._update_mood(intent, shouted=shouted)
+                return self._commit_turn(normalized, intent, responses.CUE_LINES["apology_accepted"], delta)
             if mem.last_bot_cue == "insult_apology_1":
-                return self._scored_turn(normalized, intent, responses.INSULT_APOLOGY_STEP_2)
+                delta = self._award_points(topic_key=intent)
+                self._update_mood(intent, shouted=shouted)
+                return self._commit_turn(normalized, intent, responses.INSULT_APOLOGY_STEP_2, delta)
             if mem.last_intent == "intent_insult":
-                return self._scored_turn(normalized, intent, responses.INSULT_APOLOGY_STEP_1, "insult_apology_1")
+                delta = self._award_points(topic_key=intent)
+                self._update_mood(intent, shouted=shouted)
+                return self._commit_turn(
+                    normalized, intent, responses.INSULT_APOLOGY_STEP_1, delta, "insult_apology_1"
+                )
 
         prefix = responses.SHOUT_PREFIX if shouted else ""
         if intent == "intent_nostalgia":
             if intents.mentions_vista(normalized):
                 mem.event_turns["vista"] = self.state.turn_count + 1
-                return self._scored_turn(normalized, intent, prefix + responses.VISTA_RESPONSE, "need_a_second")
+                delta = self._award_points(topic_key=intent)
+                self._update_mood("vista", shouted=shouted)
+                return self._commit_turn(
+                    normalized, intent, prefix + responses.VISTA_RESPONSE, delta, "need_a_second"
+                )
             if intents.owned_atari(normalized):
-                return self._scored_turn(normalized, intent, responses.CUE_LINES["atari_model"], "atari_model")
+                delta = self._award_points(topic_key=intent)
+                self._update_mood("atari_owned", shouted=shouted)
+                return self._commit_turn(
+                    normalized, intent, responses.CUE_LINES["atari_model"], delta, "atari_model"
+                )
+
+        # Compute score & mood for the intent before picking mood-colored voice lines.
+        topic_key = None if intent == "intent_self_deprecation" else intent
+        delta = self._award_points(topic_key=topic_key)
+
+        is_jab = intent == "intent_ai_tech" and intents.is_ai_jab(normalized)
+        is_prov = intent == "intent_insult" or is_jab
+        before = self.state.mood
+        mood = self._update_mood(
+            intent,
+            is_provocation=is_prov,
+            shouted=shouted,
+            is_compliment=(intent == "intent_compliment"),
+            is_defensive_trigger=is_prov,
+        )
 
         mem.last_bot_cue = None
         msg = self._maybe_intent_callback(intent, normalized)
         if msg is None:
-            pool = intents.response_pool(intent, normalized, self.state.turn_count)
-            msg = self._pick(pool, responses.INTENT_POOLS[pool])
-            if msg == responses.SUSPICIOUS_LINE:
+            if intent == "intent_surrender":
+                voice = before if before in _BRIEF_MOODS else mood
+                msg = self._pick(f"mood_surrender:{voice}", responses.MOOD_SURRENDER_POOLS[voice])
+            elif intent == "intent_insult":
+                voice = before if before in _MOODS_AN_INSULT_INTERRUPTS else mood
+                msg = self._pick(f"mood_challenge:{voice}", responses.MOOD_CHALLENGE_POOLS[voice])
+            elif is_jab and self._offers_contradiction(normalized):
+                msg = responses.BRANCHING_LINE
+            else:
+                pool = intents.response_pool(intent, normalized, self.state.turn_count)
+                msg = self._pick(pool, responses.INTENT_POOLS[pool])
+
+            if msg in {responses.SUSPICIOUS_LINE, responses.SUSPICIOUS_ALT_LINE}:
                 mem.last_bot_cue = "suspicious"
             elif msg == responses.LEAVING_LINE:
                 mem.last_bot_cue = "leaving"
-        return self._scored_turn(normalized, intent, prefix + msg, mem.last_bot_cue)
+            elif msg == responses.BRANCHING_LINE:
+                mem.last_bot_cue = "branching_claim"
+
+        return self._commit_turn(normalized, intent, prefix + msg, delta, mem.last_bot_cue)
 
     def respond(self, raw_text: str) -> TurnResult:
-        """Evaluate raw_text strictly according to SPEC-001 & SPEC-002 precedence."""
+        """Evaluate raw_text strictly according to SPEC-001 through SPEC-004 precedence."""
         normalized = normalize_input(raw_text)
 
         # 1. Safety & sticky support mode
@@ -464,20 +708,35 @@ class Engine:
             action, discovery = route
             if action == "return":
                 self.state.turn_count += 1
+                self._break_streaks()
+                self.state.last_event_id = "shell_return_nav"
                 msg = self._pick("fake_shell_return", fake_shell.FAKE_SHELL_RETURN_LINES)
                 result = TurnResult(message=msg, category="fake_shell")
             elif discovery is not None:
+                delta = self._award_points(
+                    bonus_key="shell_discovery",
+                    bonus_points=5,
+                    topic_key="shell_discovery",
+                )
+                self._update_mood("shell_discovery", fresh_five=(delta == 5))
                 cue = "shell_giveaway" if discovery == fake_shell.GIVEAWAY_LINE else None
-                result = self._scored_turn(normalized, "shell_discovery", discovery, cue)
+                result = self._commit_turn(normalized, "shell_discovery", discovery, delta, cue)
             else:
                 result = self._converse(raw_text, normalized)
+                if result.score_delta == 0 and result.category == "fallback":
+                    bonus = self._award_points(topic_key="shell_spoken_return")
+                    if bonus:
+                        self.state.score += bonus
+                        result = replace(result, score_delta=bonus)
                 line = self._pick("fake_shell_break", fake_shell.FAKE_SHELL_BREAK_LINES)
                 result = replace(result, message=f"{line}\n{result.message}")
             self._leave_fake_shell()
             return result
 
-        # Simulated commands are never saved to conversation memory.
+        # Simulated commands are never saved to conversation memory and freeze mood.
         self.state.turn_count += 1
+        self._break_streaks()
+        self.state.last_event_id = "fake_shell_cmd"
         output, self.state.fake_shell_cwd = fake_shell.execute(
             raw_text, self.state.fake_shell_cwd, self._shell_records()
         )
@@ -511,26 +770,38 @@ class Engine:
             mem.event_turns.pop("bored", None)
         reply = intents.reply_to_cue(mem.last_bot_cue, normalized)
         if reply:
-            cue = reply if reply in {"toast_order", "atari_friend"} else None
-            return self._scored_turn(normalized, "intent_followup", responses.CUE_LINES[reply], cue)
+            return self._handle_followup(reply, normalized, shouted=shouted)
         intent = intents.classify_intent(normalized)
         if intent is not None:
             return self._handle_intent(intent, normalized, shouted=shouted)
 
-        # 10. Typing & behavioral observations
+        # 10. Typing & behavioral observations (0 points)
         obs = intents.classify_observation(raw_text, normalized)
         if obs is not None:
+            mood = self._update_mood(
+                obs,
+                is_low_effort=(obs in {"obs_gibberish", "obs_low_effort"}),
+                shouted=(obs == "obs_shouting"),
+            )
             pool = "obs_number" if obs == "obs_low_effort" and normalized.isdecimal() else obs
-            return self._scored_turn(normalized, obs, self._pick(pool, responses.OBSERVATION_POOLS[pool]))
+            return self._commit_turn(
+                normalized,
+                obs,
+                self._pick_low_effort(mood, pool, responses.OBSERVATION_POOLS[pool]),
+                score_delta=0,
+            )
 
-        # 11. Periodic memory callback -> otherwise generic fallback
+        # 11. Periodic memory callback -> otherwise mood-colored generic fallback (0 points)
         callback_msg = self._maybe_intent_callback("fallback", normalized)
+        before = self.state.mood
+        mood = self._update_mood("fallback", shouted=shouted)
+        voice = before if before in _BRIEF_MOODS else mood
 
         if callback_msg is not None:
             msg = callback_msg
-        elif self.state.turn_count == 0:
+        elif self.state.turn_count == 0 and voice == "Smug":
             msg = self._pick("first_turn_fallback", responses.FIRST_TURN_FALLBACK_LINES)
         else:
-            msg = self._pick("fallback", responses.FALLBACK_LINES)
+            msg = self._pick(f"mood_fallback:{voice}", responses.MOOD_FALLBACK_POOLS[voice])
 
-        return self._scored_turn(normalized, "fallback", msg)
+        return self._commit_turn(normalized, "fallback", msg, score_delta=0)
