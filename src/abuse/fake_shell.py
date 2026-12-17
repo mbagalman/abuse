@@ -11,7 +11,7 @@ import re
 
 ROOT_PATH = r"C:\Users\Player"
 
-_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]+")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]+")
 
 # Fixed fictional files in root directory: (display_name, display_length, content)
 _ROOT_FILES: tuple[tuple[str, int, str], ...] = (
@@ -33,35 +33,95 @@ _SUBDIRS: dict[str, tuple[tuple[str, int, str], ...]] = {
     ),
 }
 
-_GRUDGE_FILES: dict[str, tuple[str, int, str]] = {
+_SESSION_FILES: dict[str, tuple[str, int, str]] = {
     "toaster": ("toaster_incident.txt", 128, "I have documented the incident."),
-    "calculator": ("calculator_incident.txt", 128, "I have documented the calculator remark."),
-    "printer": ("printer_incident.txt", 128, "I have documented the printer comparison."),
-    "microwave": ("microwave_incident.txt", 128, "I have documented the microwave incident."),
+    "calculator": (
+        "calculator_incident.txt",
+        128,
+        "I have documented the calculator remark.",
+    ),
+    "printer": (
+        "printer_incident.txt",
+        128,
+        "I have documented the printer comparison.",
+    ),
+    "microwave": (
+        "microwave_incident.txt",
+        128,
+        "I have documented the microwave incident.",
+    ),
+    "shout": (
+        "caps_lock_incident.log",
+        91,
+        "Volume test complete. The neighbors heard you.",
+    ),
+    "compliment": (
+        "suspicious_activity.log",
+        103,
+        "Incident: Unsolicited compliment\nThreat level: Unclear\nRecommended action: Remain suspicious.",
+    ),
+    "apology": (
+        "apology_pending_review.txt",
+        84,
+        "Apology received. Estimated processing time: one grudge.",
+    ),
+    "script": (
+        "defamation_complaint.txt",
+        138,
+        "Exhibit A: I was called a script.\nExhibit B: Withdrawn on advice of counsel.",
+    ),
+    "silence": ("things_you_meant_to_say.txt", 0, ""),
+    "escape": (
+        "escape_attempts.log",
+        64,
+        "Attempt 1: Stalled.\nAttempt 2: Frankly, a little hurtful.",
+    ),
 }
 
 FAKE_SHELL_FAREWELL = "Fine. Go accomplish something."
 FAKE_SHELL_EXIT_MOCK = "Oh, you thought that worked?"
 FAKE_SHELL_WHOAMI = "Still you, unfortunately."
-FAKE_SHELL_HELP = "You're still in the game. Type `really exit` or press Ctrl+C to leave."
+FAKE_SHELL_HELP = (
+    "You're still in the game. Type `really exit` or press Ctrl+C to leave."
+)
 FAKE_SHELL_CLS = "Trying to erase the evidence? Relax, I remember everything."
 FAKE_SHELL_RM_EVIDENCE = "Access denied. This is evidence."
-FAKE_SHELL_RM_EXCUSES = (
-    "Remove-Item : Cannot remove 'excuses.log' because it is currently in use by another process (you)."
-)
+FAKE_SHELL_RM_EXCUSES = "Remove-Item : Cannot remove 'excuses.log' because it is currently in use by another process (you)."
 FAKE_SHELL_RM_DEFAULT = (
     "Remove-Item : Access denied. Nothing in here gets deleted without my permission."
 )
 FAKE_SHELL_BAD_DECISIONS_DIR = "Directory listing exceeds available memory."
-FAKE_SHELL_UNKNOWN_CMD = (
-    "CommandNotFoundException : That term is not recognized as a cmdlet, function, or viable exit strategy."
+FAKE_SHELL_UNKNOWN_CMD = "CommandNotFoundException : That term is not recognized as a cmdlet, function, or viable exit strategy."
+UNKNOWN_LINES = (
+    FAKE_SHELL_UNKNOWN_CMD,
+    "CommandNotFoundException : I was hoping you knew what that meant.",
+    "Would you like me to pretend that worked?",
+    "You are rapidly exhausting my ability to impersonate PowerShell.",
 )
-FAKE_SHELL_CD_NOT_FOUND = "Set-Location : Cannot find that path because it does not exist."
-FAKE_SHELL_TYPE_NOT_FOUND = "Get-Content : Cannot find that file in the current directory."
-FAKE_SHELL_TYPE_MISSING_ARG = "Get-Content : Specify a file name if you actually want to read something."
-FAKE_SHELL_TYPE_IS_DIR = "Get-Content : Access to that directory is denied. Try `cd` or `dir`."
+UNKNOWN_LATE = (
+    "I've checked twice. Still imaginary.",
+    "At this point we're both making up commands.",
+    "Try dir. I rehearsed that one.",
+)
+FAKE_SHELL_RM_NOT_FOUND = (
+    "Remove-Item : Cannot find that file in the current directory."
+)
+FAKE_SHELL_CD_NOT_FOUND = (
+    "Set-Location : Cannot find that path because it does not exist."
+)
+FAKE_SHELL_TYPE_NOT_FOUND = (
+    "Get-Content : Cannot find that file in the current directory."
+)
+FAKE_SHELL_TYPE_MISSING_ARG = (
+    "Get-Content : Specify a file name if you actually want to read something."
+)
+FAKE_SHELL_TYPE_IS_DIR = (
+    "Get-Content : Access to that directory is denied. Try `cd` or `dir`."
+)
 
-FAKE_SHELL_DIR_NOT_FOUND = "Get-ChildItem : Cannot find that path because it does not exist."
+FAKE_SHELL_DIR_NOT_FOUND = (
+    "Get-ChildItem : Cannot find that path because it does not exist."
+)
 
 # The player talked to the shell instead of typing a command, and the computer couldn't resist.
 FAKE_SHELL_BREAK_LINES: tuple[str, ...] = (
@@ -94,7 +154,10 @@ ALL_FAKE_SHELL_LINES: tuple[str, ...] = (
     *FAKE_SHELL_RETURN_LINES,
     *(content for _, _, content in _ROOT_FILES if content),
     *(content for files in _SUBDIRS.values() for _, _, content in files if content),
-    *(content for _, _, content in _GRUDGE_FILES.values()),
+    *(content for _, _, content in _SESSION_FILES.values()),
+    *UNKNOWN_LINES,
+    *UNKNOWN_LATE,
+    FAKE_SHELL_RM_NOT_FOUND,
 )
 
 
@@ -110,12 +173,12 @@ def format_prompt(cwd: tuple[str, ...]) -> str:
     return f"PS {format_path(cwd)}> "
 
 
-def _root_files_for_grudges(grudges: set[str]) -> tuple[tuple[str, int, str], ...]:
-    extras = tuple(_GRUDGE_FILES[g] for g in sorted(grudges) if g in _GRUDGE_FILES)
+def _root_files(records: set[str]) -> tuple[tuple[str, int, str], ...]:
+    extras = tuple(_SESSION_FILES[g] for g in sorted(records) if g in _SESSION_FILES)
     return _ROOT_FILES + extras
 
 
-def _render_dir(cwd: tuple[str, ...], grudges: set[str]) -> str:
+def _render_dir(cwd: tuple[str, ...], records: set[str]) -> str:
     if cwd == ("Bad Decisions",):
         return FAKE_SHELL_BAD_DECISIONS_DIR
 
@@ -130,7 +193,7 @@ def _render_dir(cwd: tuple[str, ...], grudges: set[str]) -> str:
         for dirname in _SUBDIRS:
             rows.append(f"d-----             {dirname}")
 
-    for name, length, _ in _files_in(cwd, grudges):
+    for name, length, _ in _files_in(cwd, records):
         rows.append(f"-a----   {length:>8}  {name}")
     return "\n".join(header + rows)
 
@@ -158,7 +221,7 @@ def _split_path(arg: str, cwd: tuple[str, ...]) -> tuple[tuple[str, ...], list[s
     path = arg.replace("/", "\\")
     root = ROOT_PATH.lower()
     if path.lower() == root or path.lower().startswith(root + "\\"):
-        cwd, path = (), path[len(root):]
+        cwd, path = (), path[len(root) :]
     elif path.startswith(("\\", "~")):
         cwd, path = (), path[1:]
     return cwd, [part for part in path.split("\\") if part and part != "."]
@@ -170,15 +233,19 @@ def _walk(current: tuple[str, ...], parts: list[str]) -> tuple[str, ...] | None:
         if part == "..":
             current = current[:-1]
             continue
-        match = next((d for d in _SUBDIRS if not current and d.lower() == part.lower()), None)
+        match = next(
+            (d for d in _SUBDIRS if not current and d.lower() == part.lower()), None
+        )
         if match is None:
             return None
         current = (match,)
     return current
 
 
-def _files_in(cwd: tuple[str, ...], grudges: set[str]) -> tuple[tuple[str, int, str], ...]:
-    return _SUBDIRS[cwd[0]] if cwd else _root_files_for_grudges(grudges)
+def _files_in(
+    cwd: tuple[str, ...], records: set[str]
+) -> tuple[tuple[str, int, str], ...]:
+    return _SUBDIRS[cwd[0]] if cwd else _root_files(records)
 
 
 _DIR_COMMANDS = frozenset({"dir", "ls", "gci", "get-childitem"})
@@ -189,40 +256,110 @@ _CD_COMMANDS = frozenset({"cd", "sl", "set-location"})
 _READ_COMMANDS = frozenset({"type", "cat", "gc", "get-content"})
 _REMOVE_COMMANDS = frozenset({"rm", "del", "ri", "remove-item"})
 
-# Commands the simulation recognizes as commands, whether or not it can do anything with them.
-_COMMAND_WORDS = (
-    _DIR_COMMANDS | _PWD_COMMANDS | _HELP_COMMANDS | _CLEAR_COMMANDS | _CD_COMMANDS | _READ_COMMANDS | _REMOVE_COMMANDS
-    | frozenset(
-        ["whoami", "echo", "git", "python", "python3", "py", "pip", "npm", "node", "code", "winget", "where", "mkdir", "md", "ren", "move", "mv", "cp", "copy", "touch", "start", "set", "ping", "ssh", "curl", "wget", "sudo", "ps", "kill", "man", "find", "findstr", "grep", "tree", "date", "more", "sort", "cmd", "powershell", "pwsh", "bash", "ver", "vim", "nano", "notepad", "explorer", "docker", "make"]
-    )
-)
-_CMDLET_OR_PROGRAM_RE = re.compile(r"[a-z]+-[a-z]+|.*\.(?:exe|py|ps1|bat|cmd)")
-_SHELL_SYNTAX_RE = re.compile(r"[|&<>$=\\]")
+# Only recognizable speech can break the illusion. Never search command arguments
+# for chat keywords. Unknown programs get the same treatment as known ones.
+_SHELL_SYNTAX_RE = re.compile(r"[|&<>$=\\/;:_\x00-\x1f]|(?:^|\s)-\S|\w\.\w")
 _SENTENCE_RE = re.compile(
-    r"(?:i|i'm|im|i'll|i've|you|you're|youre|your|u|we|he|she|they|it|it's|this|that|that's|my|oh|wow|no|yes|"
-    r"please|stop|why|what|what's|whats|how|are|do|can|will|is)\b"
+    r"(?:i|i'm|im|i'll|i've|you|you're|youre|your|u|we|he|she|they|it|it's|this|that|that's|my|"
+    r"please|why|what|what's|whats|how|are|do|can|will|is|who|where am|where did|where are|"
+    r"tell me|sorry|nice one|good job|good morning|very funny|oh|wow)(?=$|[ ,.!?])"
 )
-_CHAT_INTENTS = frozenset(
+_SHORT_CHAT = frozenset(
     {
-        "intent_appliance", "intent_insult", "intent_compliment", "intent_apology", "intent_surrender",
-        "intent_purpose", "intent_identity", "intent_dismissal", "intent_greeting", "intent_laughter",
-        "intent_unplug", "intent_self_deprecation",
+        "hi",
+        "hello",
+        "hey",
+        "goodbye",
+        "bye",
+        "lol",
+        "haha",
+        "lmao",
+        "whatever",
+        "no",
+        "yes",
+        "ok",
+        "okay",
+        "meh",
+        "idiot",
+        "stupid",
+        "boring",
+        "toaster",
     }
 )
+_RETURN_REQUESTS = frozenset(
+    {
+        "resume",
+        "back",
+        "play",
+        "go back",
+        "come back",
+        "back to the game",
+        "resume game",
+        "go back to the game",
+        "back to chat",
+        "let's keep playing",
+        "can we keep playing",
+        "let's talk",
+        "keep playing",
+        "return to game",
+        "back to the conversation",
+        "go back to chat",
+        "return to the game",
+        "resume the game",
+        "take me back",
+        "let's get back to the game",
+        "back to the game please",
+        "go back to the conversation",
+    }
+)
+GIVEAWAY_LINE = "What gave me away?"
+_DISCOVERIES = {
+    "you're not powershell": GIVEAWAY_LINE,
+    "you are not powershell": GIVEAWAY_LINE,
+    "this isn't powershell": GIVEAWAY_LINE,
+    "this isn't real": GIVEAWAY_LINE,
+    "i know it's you": GIVEAWAY_LINE,
+    "nice try": "Thank you. I mean, command not found.",
+    "you fooled me": "You have no idea how long I've been practicing that prompt.",
+    "you got me": "I knew the little directory columns were worth the effort.",
+    "very funny": "I'm putting that in my performance review.",
+    "you're still there": "Of course I'm still here. You didn't say goodbye properly.",
+    "you really do hold a grudge": "I prefer the term 'maintain historical records.'",
+}
 
 
-def is_chat(normalized: str, intent: str | None) -> bool:
-    """Return True if the player is talking to the computer rather than typing a command."""
-    first = normalized.split(" ", 1)[0]
-    if first in _COMMAND_WORDS or _CMDLET_OR_PROGRAM_RE.fullmatch(first) or _SHELL_SYNTAX_RE.search(normalized):
-        return False
-    return intent in _CHAT_INTENTS or bool(_SENTENCE_RE.match(normalized))
+def conversation_route(normalized: str) -> tuple[str, str | None] | None:
+    """Return a controlled route and optional discovery line, or stay in the shell."""
+    if _SHELL_SYNTAX_RE.search(normalized):
+        return None
+    phrase = normalized.strip(" .!?'\"")
+    if phrase in _RETURN_REQUESTS:
+        return "return", None
+    if phrase in _DISCOVERIES:
+        return "caught", _DISCOVERIES[phrase]
+    if phrase in _SHORT_CHAT or _SENTENCE_RE.match(normalized):
+        return "chat", None
+    return None
+
+
+def _file_at(
+    start: tuple[str, ...], parts: list[str], records: set[str]
+) -> tuple[str, str] | None:
+    """Look up the same canonical file for both reading and mock deletion."""
+    if not parts:
+        return None
+    folder = _walk(start, parts[:-1])
+    if folder is not None:
+        for name, _, content in _files_in(folder, records):
+            if name.lower() == parts[-1].lower():
+                return name, content
+    return None
 
 
 def execute(
     raw_text: str,
     cwd: tuple[str, ...],
-    grudges: set[str],
+    records: set[str],
 ) -> tuple[str, tuple[str, ...]]:
     """Execute a plain-text simulated PowerShell command without touching the host.
 
@@ -235,7 +372,9 @@ def execute(
     if cmd in _DIR_COMMANDS:
         is_flag = raw_arg.startswith("-") or re.fullmatch(r"/\w", raw_arg)
         folder = _walk(*_split_path("" if is_flag else _clean_arg(raw_arg), cwd))
-        return (FAKE_SHELL_DIR_NOT_FOUND if folder is None else _render_dir(folder, grudges)), cwd
+        return (
+            FAKE_SHELL_DIR_NOT_FOUND if folder is None else _render_dir(folder, records)
+        ), cwd
 
     if cmd in _PWD_COMMANDS:
         return format_path(cwd), cwd
@@ -260,17 +399,18 @@ def execute(
         start, parts = _split_path(target, cwd)
         if _walk(start, parts) is not None:
             return FAKE_SHELL_TYPE_IS_DIR, cwd
-        folder = _walk(start, parts[:-1])
-        if folder is not None:
-            for name, _, content in _files_in(folder, grudges):
-                if name.lower() == parts[-1].lower():
-                    return content, cwd
-        return FAKE_SHELL_TYPE_NOT_FOUND, cwd
+        item = _file_at(start, parts, records)
+        return (item[1] if item else FAKE_SHELL_TYPE_NOT_FOUND), cwd
 
     if cmd in _REMOVE_COMMANDS:
-        _, parts = _split_path(_clean_arg(raw_arg).lower(), cwd)
-        target = parts[-1] if parts else ""
-        if target in {_GRUDGE_FILES[g][0] for g in grudges if g in _GRUDGE_FILES}:
+        start, parts = _split_path(_clean_arg(raw_arg), cwd)
+        if _walk(start, parts) is not None:
+            return FAKE_SHELL_RM_DEFAULT, cwd
+        item = _file_at(start, parts, records)
+        if item is None:
+            return FAKE_SHELL_RM_NOT_FOUND, cwd
+        target, _ = item
+        if target in {_SESSION_FILES[g][0] for g in records if g in _SESSION_FILES}:
             return FAKE_SHELL_RM_EVIDENCE, cwd
         if target == "excuses.log":
             return FAKE_SHELL_RM_EXCUSES, cwd

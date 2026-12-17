@@ -85,6 +85,12 @@ _LEAVE_TAIL = (
 )
 _EXIT_HELP_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
+        r"^(?:please[, ]+)?(?:get me out(?: of here)?|(?:stop|end|close) (?:playing|(?:this|the) "
+        r"(?:game|program|app))|i (?:just )?want to stop|enough already|"
+        r"how (?:do|can) i get back to (?:my |the )?(?:real |actual )?(?:terminal|powershell|shell|prompt))"
+        r"(?:,? please)?[.!?]*$"
+    ),
+    re.compile(
         r"\bhow\s+(?:do\s+i|to|can\s+i)\s+(?:(?:actually|even|just|really)\s+)*"
         r"(?:exit|quit|leave|get\s+out|escape)\b" + _LEAVE_TAIL
     ),
@@ -266,7 +272,7 @@ def is_exit_command(normalized: str) -> bool:
 
 def is_command(normalized: str, command: str) -> bool:
     """Match a whole-line command, ignoring quotes or punctuation copied along with it."""
-    return normalized.strip(" .!'\"") == command
+    return normalized.strip(" .!?;'\"") == command
 
 
 def _is_appliance_jab(clause: str, start: int, end: int) -> bool:
@@ -310,6 +316,11 @@ def denies_boredom(normalized: str) -> bool:
 def reply_to_cue(cue: str | None, text: str) -> str | None:
     """Return an authored reply key only when the immediate answer fits the prompt."""
     answer = text.strip(" .!?")
+    if cue == "shell_giveaway":
+        if re.fullmatch(r"(?:it was |the |it was the )?(?:font|prompt|directory listing|files|toaster|folder names)", answer):
+            return "giveaway"
+        if answer in {"right away", "immediately", "all along", "from the start", "the whole time"}:
+            return "knew_all_along"
     if cue == "calculator":
         if re.fullmatch(r"(?:it'?s |the answer is |that's )?(?:56|fifty[ -]six)", answer):
             return "math_right"
@@ -340,6 +351,10 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
     elif cue == "bored_exit" and answer in {"you're boring", "you are boring", "you know what i mean"}:
         return "hurt_pride"
     return None
+
+
+def calls_it_a_script(text: str) -> bool:
+    return bool(re.search(r"\byou(?:'re|re| are) (?:just )?a (?:python )?script\b", text))
 
 
 def owned_atari(text: str) -> bool:

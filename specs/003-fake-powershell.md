@@ -1,6 +1,6 @@
 # SPEC-003 — The false exit
 
-**Status** Implemented in v0.3.0.
+**Status** Implemented in v0.3.0 and refined in v0.3.1.
 
 ## Intent
 
@@ -47,4 +47,12 @@ You're still in the game. Type really exit or press Ctrl+C to leave.
 - [ ] Human playtesting checks the timing of the reveal, how often talking ends the prank by accident, and ease of leaving.
 - [x] Every route back to the conversation works, and real-looking commands do not trigger one.
 
-The [v0.3.0 playthrough](./003-v0.3.0-playthrough.md) shows the whole exchange.
+## v0.3.1 refinements
+
+- A greeting inside a command argument does not restart chat. Only conversational openings, whole short remarks, discovery phrases or explicit return requests such as `go back` can break the illusion. Ambiguous commands remain simulated. No line entered at the fake prompt becomes the previous input for repetition, even when it restarts conversation.
+- Catching the impersonation earns one ordinary point and gets one authored response. “You're not PowerShell” opens “What gave me away?” for one turn. Try “The directory listing.” Explicit returns such as `back` score zero.
+- `help?`, `help!`, `get me out of here` and `please stop the game` work at either prompt without changing directory. Safety and real exits still take priority.
+- Each accused appliance gets its own file even when another grievance interrupts the joke. Shouting, a compliment, an apology, calling the computer a script, two silences or a second escape attempt can add other fictional records. File contents are authored constants. Reads and mock removals resolve the same path.
+- Unknown commands escalate through four responses and then rotate. The first one still looks like a command error.
+
+Compare the [original reveal](./003-v0.3.0-playthrough.md) with the [tested v0.3.1 playthrough](./003-v0.3.1-playthrough.md). The next [personality and scoring draft](./004-personality-and-scoring.md) proposes changes for v0.4.0.

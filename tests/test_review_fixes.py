@@ -228,7 +228,7 @@ def test_ctrl_c_while_printing_exits_cleanly(trigger: str, typed: str, goodbye: 
     assert goodbye.strip() in out.getvalue()
 
 
-@pytest.mark.parametrize("name", ["002-v0.2.1-playthrough.md", "003-v0.3.0-playthrough.md"])
+@pytest.mark.parametrize("name", ["002-v0.2.1-playthrough.md", "003-v0.3.1-playthrough.md"])
 def test_published_playthroughs_reproduce(name: str) -> None:
     doc = (SPECS / name).read_text(encoding="utf-8")
     seed_match = re.search(r"random\.Random\((\d+)\)", doc)

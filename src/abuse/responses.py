@@ -288,6 +288,8 @@ MEMORY_CALLBACKS: dict[str, str] = {
 
 # Cues are attached to specific lines, never inferred from user-provided text.
 CUE_LINES = {
+    "giveaway": "Damn. I spent all afternoon on that.",
+    "knew_all_along": "And you let me keep going. I respect that.",
     "toast_order": "Fine. One slice. If anyone asks, I'm compiling it.",
     "butter": "Butter costs extra. This is how I fund the RAM upgrades.",
     "math_right": "Correct. I was hoping you'd take longer.",

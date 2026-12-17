@@ -22,13 +22,13 @@ To run it without installing, set `PYTHONPATH` to `src` and run `python -m abuse
 
 ## Leave
 
-Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke, but asking for `help` or saying "I want to leave" always gets you the real instructions.
+Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke. Ask for `help` or say "I want to leave" for the real instructions. If the prompt changes, type `back` to keep playing. Don't paste private information into the game.
 
 ## Before you play
 
 - **It is meant to be rude.** The insults target your typing, your wit and your attitude, never who you are.
 - **It tries to notice when you're not joking.** If you mention self-harm, despair or a death, it drops the act and points to real help. It does this by matching phrases, so it will miss things. It is not a substitute for a person. In the US and Canada you can call or text 988 at any time.
-- **It is offline and private.** Nothing you type is saved, sent or run as a command, and the jokes about your hardware and files are made up.
+- **It runs offline.** The game remembers the last ordinary input in memory to detect repeats. It never writes your input to disk, sends it elsewhere or runs it as a command. The simulated prompt discards the line after processing it. All files and hardware jokes are fictional.
 
 ## Develop
 

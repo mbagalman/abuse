@@ -38,6 +38,8 @@ class SessionMemory:
     appliance_last_turn: int | None = None
     appliance_climax_reached: bool = False
     retired_appliances: set[str] = field(default_factory=set)
+    appliance_grudges: set[str] = field(default_factory=set)
+    silent_turns: int = 0
     event_turns: dict[str, int] = field(default_factory=dict)
     last_intent: str | None = None
     last_bot_cue: str | None = None
@@ -58,6 +60,7 @@ class SessionState:
     in_fake_shell: bool = False
     fake_shell_cwd: tuple[str, ...] = ()
     fake_shell_used: bool = False
+    unknown_commands: int = 0
     last_response_indices: dict[str, int] = field(default_factory=dict)
     shuffle_bags: dict[str, list[int]] = field(default_factory=dict)
     memory: SessionMemory = field(default_factory=SessionMemory)
@@ -112,13 +115,15 @@ class Engine:
             return fake_shell.format_prompt(self.state.fake_shell_cwd)
         return "> "
 
-    def _active_grudges(self) -> set[str]:
-        """Return controlled appliance grudge categories for the fictional filesystem."""
+    def _shell_records(self) -> set[str]:
+        """Expose only authored event keys to the simulation."""
         mem = self.state.memory
-        grudges = set(mem.retired_appliances)
-        if mem.appliance_type is not None:
-            grudges.add(mem.appliance_type)
-        return grudges
+        records = mem.appliance_grudges | mem.event_turns.keys()
+        if mem.silent_turns >= 2:
+            records.add("silence")
+        if self.state.exit_attempts >= 2:
+            records.add("escape")
+        return records
 
     def _leave_fake_shell(self) -> None:
         self.state.in_fake_shell = False
@@ -183,7 +188,7 @@ class Engine:
                 should_exit=True,
             )
 
-        asked_for_help = not self.state.in_fake_shell and intents.is_command(normalized, "help")
+        asked_for_help = intents.is_command(normalized, "help") or intents.is_command(normalized, "get-help")
         if asked_for_help or is_exit_help_request(normalized):
             mem.last_intent = None
             self.state.turn_count += 1
@@ -191,6 +196,8 @@ class Engine:
                 self.state.last_non_empty_input = normalized
             mem.consecutive_repeat_count = 0
             mem.last_bot_cue = None
+            if asked_for_help and self.state.in_fake_shell:
+                return TurnResult(message=fake_shell.FAKE_SHELL_HELP, category="fake_shell")
             return TurnResult(
                 message=self._pick("exit_help", responses.EXIT_HELP_LINES),
                 category="exit_help",
@@ -240,6 +247,7 @@ class Engine:
 
         if normalized == "":
             self.state.turn_count += 1
+            mem.silent_turns += 1
             mem.last_intent = None
             cue, mem.last_bot_cue = mem.last_bot_cue, None
             if cue == "need_a_second":
@@ -268,6 +276,7 @@ class Engine:
         """Handle thematic appliance mentions with escalating payoff and retirement."""
         mem = self.state.memory
         turn = self.state.turn_count + 1
+        mem.appliance_grudges.add(appliance)
 
         if mem.appliance_type == appliance:
             mem.appliance_mentions += 1
@@ -383,7 +392,9 @@ class Engine:
         """Commit one ordinary turn, expiring any unconsumed prompt."""
         self.state.turn_count += 1
         self.state.score += 1
-        self.state.last_non_empty_input = text
+        # Even a conversational line at a simulated prompt may contain private arguments.
+        if not self.state.in_fake_shell:
+            self.state.last_non_empty_input = text
         mem = self.state.memory
         mem.last_intent = category
         mem.last_bot_cue = cue
@@ -391,6 +402,8 @@ class Engine:
             mem.event_turns[category.removeprefix("intent_")] = self.state.turn_count
         elif category == "intent_dismissal" and intents.mentions_boredom(text):
             mem.event_turns["bored"] = self.state.turn_count
+        elif category == "intent_ai_tech" and intents.calls_it_a_script(text):
+            mem.event_turns["script"] = self.state.turn_count
         return TurnResult(message=message, category=category, score_delta=1)
 
     def _handle_intent(self, intent: str, normalized: str, shouted: bool) -> TurnResult:
@@ -446,25 +459,36 @@ class Engine:
 
     def _handle_fake_shell(self, raw_text: str, normalized: str) -> TurnResult:
         """Run a simulated command, or drop the prank if the player wants to talk."""
-        if any(intents.is_command(normalized, word) for word in ("resume", "back", "play")):
+        route = fake_shell.conversation_route(normalized) if len(raw_text) <= MAX_INPUT_LENGTH else None
+        if route:
+            action, discovery = route
+            if action == "return":
+                self.state.turn_count += 1
+                msg = self._pick("fake_shell_return", fake_shell.FAKE_SHELL_RETURN_LINES)
+                result = TurnResult(message=msg, category="fake_shell")
+            elif discovery is not None:
+                cue = "shell_giveaway" if discovery == fake_shell.GIVEAWAY_LINE else None
+                result = self._scored_turn(normalized, "shell_discovery", discovery, cue)
+            else:
+                result = self._converse(raw_text, normalized)
+                line = self._pick("fake_shell_break", fake_shell.FAKE_SHELL_BREAK_LINES)
+                result = replace(result, message=f"{line}\n{result.message}")
             self._leave_fake_shell()
-            self.state.turn_count += 1
-            msg = self._pick("fake_shell_return", fake_shell.FAKE_SHELL_RETURN_LINES)
-            return TurnResult(message=msg, category="fake_shell")
-
-        if len(raw_text) <= MAX_INPUT_LENGTH and fake_shell.is_chat(
-            normalized, intents.classify_intent(normalized)
-        ):
-            self._leave_fake_shell()
-            result = self._converse(raw_text, normalized)
-            line = self._pick("fake_shell_break", fake_shell.FAKE_SHELL_BREAK_LINES)
-            return replace(result, message=f"{line}\n{result.message}")
+            return result
 
         # Simulated commands are never saved to conversation memory.
         self.state.turn_count += 1
         output, self.state.fake_shell_cwd = fake_shell.execute(
-            raw_text, self.state.fake_shell_cwd, self._active_grudges()
+            raw_text, self.state.fake_shell_cwd, self._shell_records()
         )
+        if output == fake_shell.FAKE_SHELL_UNKNOWN_CMD:
+            index = self.state.unknown_commands
+            self.state.unknown_commands += 1
+            output = (
+                fake_shell.UNKNOWN_LINES[index]
+                if index < len(fake_shell.UNKNOWN_LINES)
+                else self._pick("unknown_late", fake_shell.UNKNOWN_LATE)
+            )
         return TurnResult(message=output, category="fake_shell")
 
     def _converse(self, raw_text: str, normalized: str) -> TurnResult:
