@@ -112,8 +112,9 @@ def test_combinations_expire_on_interruption(break_turn):
 
 
 def test_support_reset_preserves_score_and_exit_discovery():
-    game = after("toaster", "quit", "exit", "I'm bored", "my dad died", "resume")
+    game = after("toaster", "I'm bored", "quit", "exit", "my dad died", "resume")
     assert game.state.turn_count == 4 and game.state.score == 2
+    assert game.state.in_fake_shell is False
     assert game.state.last_non_empty_input is None
     assert not game.state.memory.event_turns
     assert (

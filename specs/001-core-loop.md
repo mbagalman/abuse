@@ -1,6 +1,6 @@
 # SPEC-001: Core Conversational Loop & Persona
 
-**Status:** Ready for Implementation  
+**Status:** Implemented in v0.1.1. SPEC-002 and SPEC-003 extend it.  
 **Slice:** 1 of 6  
 **Depends On:** [persona.md](../persona.md)
 
@@ -116,6 +116,8 @@ Every user input is evaluated strictly in this order (higher priority wins):
   * The computer immediately provides the real exit instructions (`really exit` or `Ctrl+C`) without trapping the user in the prank.
 
 ### 4.7 Standard Exit Attempt (`exit` / `quit`) & Discoverability
+> From v0.3.0, [SPEC-003](./003-fake-powershell.md) decides what the 1st and 2nd attempts do. The 3rd still reveals `really exit`.
+
 * **Given** an active session (and `SPEC-003` Fake PowerShell is not yet implemented).
 * **When** the user enters `exit` or `quit` (normalized).
 * **Then**:
@@ -204,20 +206,20 @@ Tests assert on `TurnResult.category`, `score_delta`, `should_exit`, and `Sessio
 ## 7. Acceptance Criteria
 
 ### Technical
-- [ ] `python -m abuse` displays the banner, an opening jab, and the `> ` prompt without incrementing `turn_count`.
-- [ ] Rule precedence matches Section 3.2.
-- [ ] Ordinary input increments `turn_count` by 1, awards `score_delta=+1`, and returns `category="fallback"`.
-- [ ] Empty/whitespace input increments `turn_count`, awards `0` points, returns `category="empty"`, and consecutive blanks stay `"empty"` rather than `"repeat"`.
-- [ ] Input > 500 characters increments `turn_count`, awards `0` points, returns `category="long_input"`, does not echo the input, and does not overwrite `last_non_empty_input`.
-- [ ] Repeating the previous non-empty input (case/whitespace-insensitive) increments `turn_count`, awards `0` points, and returns `category="repeat"`.
-- [ ] Explicit exit-help requests immediately reveal `really exit` and `Ctrl+C` (`category="exit_help"`).
-- [ ] `exit` / `quit` increments `turn_count` and `exit_attempts`, awards `0` points, keeps the session running, and reveals `really exit` by the 3rd attempt.
-- [ ] `really exit` does not increment `turn_count`, returns `should_exit=True`, prints the parting shot + summary (or calm goodbye in support mode), and exits with code `0`.
-- [ ] Distress/self-harm phrases trigger sticky `in_support_mode=True` (`category="safety_support"`), stay supportive on follow-up turns, exit calmly on `really exit`, and only return to the game on explicit `resume`.
-- [ ] `Ctrl+C` and EOF exit cleanly with code `0` and no Python traceback.
-- [ ] Per-category shuffle-bag selection avoids repeats within a full pool cycle and across reshuffle boundaries.
-- [ ] Identical seed + identical input sequence produces identical `TurnResult` sequences.
-- [ ] `pytest` passes all `SPEC-001` and `test_content_safety.py` tests.
+- [x] `python -m abuse` displays the banner, an opening jab, and the `> ` prompt without incrementing `turn_count`.
+- [x] Rule precedence matches Section 3.2.
+- [x] Ordinary input increments `turn_count` by 1, awards `score_delta=+1`, and returns `category="fallback"`.
+- [x] Empty/whitespace input increments `turn_count`, awards `0` points, returns `category="empty"`, and consecutive blanks stay `"empty"` rather than `"repeat"`.
+- [x] Input > 500 characters increments `turn_count`, awards `0` points, returns `category="long_input"`, does not echo the input, and does not overwrite `last_non_empty_input`.
+- [x] Repeating the previous non-empty input (case/whitespace-insensitive) increments `turn_count`, awards `0` points, and returns `category="repeat"`.
+- [x] Explicit exit-help requests immediately reveal `really exit` and `Ctrl+C` (`category="exit_help"`).
+- [x] `exit` / `quit` increments `turn_count` and `exit_attempts`, awards `0` points, keeps the session running, and reveals `really exit` by the 3rd attempt.
+- [x] `really exit` does not increment `turn_count`, returns `should_exit=True`, prints the parting shot + summary (or calm goodbye in support mode), and exits with code `0`.
+- [x] Distress/self-harm phrases trigger sticky `in_support_mode=True` (`category="safety_support"`), stay supportive on follow-up turns, exit calmly on `really exit`, and only return to the game on explicit `resume`.
+- [x] `Ctrl+C` and EOF exit cleanly with code `0` and no Python traceback.
+- [x] Per-category shuffle-bag selection avoids repeats within a full pool cycle and across reshuffle boundaries.
+- [x] Identical seed + identical input sequence produces identical `TurnResult` sequences.
+- [x] `pytest` passes all `SPEC-001` and `test_content_safety.py` tests.
 
 ### Creative
 - [ ] **The 20-Turn Test:** After twenty exchanges, does the player still want to know what the computer will say next?

@@ -15,10 +15,12 @@ Turn *Abuse* from an obnoxious random-insult dispenser into a computer that **li
 ## 2. SPEC-001 Carryover Fixes Included in v0.2.0
 
 1. **Phrase-Scoped Distress Negation:** A denial only cancels the distress phrase directly after it, so *"I'm not suicidal I just want to hurt myself"* still triggers `safety_support` with or without punctuation. *"Why not..."* is never a denial. Safety matching ignores apostrophes (`dont` = `don't`). When unsure, prefer support mode.
-   * **Serious self-directed despair** (*"I'm worthless"*, *"I hate myself"*) triggers `safety_support`.
+   * **Serious self-directed despair** (*"I'm worthless"*, *"I hate myself"*) and bad feelings (*"I feel terrible"*) trigger `safety_support`.
    * **Mild self-insults** (*"I'm so stupid"*) go to `intent_self_deprecation`, checked before every other intent. The computer never agrees with them, and they never count as `repeat` or start the Insult → Apology combo.
+   * **Remorse** (*"I feel terrible about calling you that"*) is `intent_apology`, not a disclosure.
    * **Entering support mode** clears `last_intent` and `last_bot_cue`, so no pending joke fires after `resume`.
-2. **Tighter Exit-Help Recognition:** Require exit-help phrasing to target exiting/quitting/closing the game/app or being let out—so questions like *"how do I stop you from repeating yourself?"* do not falsely trigger exit instructions.
+2. **Plain Requests to Leave:** *"I want to leave"*, *"let me go"* and `help` get real exit instructions. *"How do I get out of debt"* and *"I want to leave my job"* do not.
+3. **Tighter Exit-Help Recognition:** Require exit-help phrasing to target exiting/quitting/closing the game/app or being let out—so questions like *"how do I stop you from repeating yourself?"* do not falsely trigger exit instructions.
 
 ---
 
@@ -79,7 +81,7 @@ When a single input contains multiple signals (e.g., *"Sorry, but you're an idio
      * **Strike 4:** Peak exasperation (*"I'm beginning to understand why your previous computer stopped working."*). Later strikes rotate through a separate pool.
    * Resets to `0` on any non-repeated non-empty input.
 2. **Thematic Appliance Repetition (`appliance_mentions`):**
-   * Direct comparisons and short taunts advance the sequence even with varied wording. Incidental references such as `my printer is broken` use `intent_appliance_topic` without recording a grudge.
+   * Any description of the computer as an appliance advances the sequence (*"you're literally a toaster"*, *"you smug little toaster"*, *"my toaster is smarter than you"*), unless it is denied (*"you're not a toaster"*). Incidental references such as `my printer is broken` use `intent_appliance_topic` without recording a grudge.
      * **Mention 1:** Initial appliance-specific roast (records `appliance_type`, `appliance_first_turn`).
      * **Mention 2:** Denial 1 (*"I am not a toaster."* / appliance-specific).
      * **Mention 3:** Denial 2 (*"I do not make toast."* / appliance-specific).

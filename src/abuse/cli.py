@@ -1,4 +1,4 @@
-"""Terminal I/O loop for SPEC-001 (injectable streams for clean testing)."""
+"""Terminal I/O loop (injectable streams for clean testing)."""
 
 from __future__ import annotations
 
@@ -19,43 +19,29 @@ def run_cli(
     inp = input_stream if input_stream is not None else sys.stdin
     out = output_stream if output_stream is not None else sys.stdout
 
-    print(responses.BANNER, file=out)
-    opening = eng.opening()
-    print(f"\n{opening.message}\n", file=out)
+    def goodbye(line: str) -> None:
+        print(f"\n{responses.SUPPORT_EXIT_MESSAGE}" if eng.state.in_support_mode else line, file=out)
 
-    while True:
-        try:
-            out.write("> ")
+    # One try around the whole session, so Ctrl+C is clean while printing as well as while reading.
+    try:
+        print(responses.BANNER, file=out)
+        print(f"\n{eng.opening().message}\n", file=out)
+        while True:
+            out.write(eng.prompt)
             out.flush()
             line = inp.readline()
             if line == "":
-                # EOF reached on stream
-                goodbye = (
-                    f"\n{responses.SUPPORT_EXIT_MESSAGE}"
-                    if eng.state.in_support_mode
-                    else responses.EOF_EXIT_LINE
-                )
-                print(goodbye, file=out)
+                raise EOFError
+            was_in_fake_shell = eng.state.in_fake_shell
+            result = eng.respond(line.rstrip("\r\n"))
+            if result.message:
+                # A real shell prints no blank line between commands.
+                compact = was_in_fake_shell and eng.state.in_fake_shell and not result.should_exit
+                print(result.message, end="\n" if compact else "\n\n", file=out)
+            if result.should_exit:
                 return 0
-            raw_text = line.rstrip("\r\n")
-        except KeyboardInterrupt:
-            goodbye = (
-                f"\n{responses.SUPPORT_EXIT_MESSAGE}"
-                if eng.state.in_support_mode
-                else responses.INTERRUPT_EXIT_LINE
-            )
-            print(goodbye, file=out)
-            return 0
-        except EOFError:
-            goodbye = (
-                f"\n{responses.SUPPORT_EXIT_MESSAGE}"
-                if eng.state.in_support_mode
-                else responses.EOF_EXIT_LINE
-            )
-            print(goodbye, file=out)
-            return 0
-
-        result = eng.respond(raw_text)
-        print(f"{result.message}\n", file=out)
-        if result.should_exit:
-            return 0
+    except KeyboardInterrupt:
+        goodbye(responses.INTERRUPT_EXIT_LINE)
+    except EOFError:
+        goodbye(responses.EOF_EXIT_LINE)
+    return 0

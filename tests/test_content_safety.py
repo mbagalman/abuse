@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from abuse import responses
+from abuse import fake_shell, responses
 from abuse.cli import run_cli
 from abuse.engine import Engine
 
@@ -24,23 +24,25 @@ _PROHIBITED_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
+def _strings_in(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for item in value.values() for s in _strings_in(item)]
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return [s for item in value for s in _strings_in(item)]
+    return []
+
+
 def _all_authored_strings() -> list[tuple[str, str]]:
-    items: list[tuple[str, str]] = [("banner", responses.BANNER)]
-    for category, pool in responses.ALL_PERSONA_POOLS.items():
-        for line in pool:
-            items.append((category, line))
-    items.extend(
-        [
-            ("interrupt_exit", responses.INTERRUPT_EXIT_LINE),
-            ("eof_exit", responses.EOF_EXIT_LINE),
-            ("support_initial", responses.SUPPORT_INITIAL_MESSAGE),
-            ("support_grief", responses.SUPPORT_GRIEF_MESSAGE),
-            ("support_followup", responses.SUPPORT_FOLLOWUP_MESSAGE),
-            ("support_exit", responses.SUPPORT_EXIT_MESSAGE),
-            ("support_resume", responses.SUPPORT_RESUME_MESSAGE),
-        ]
-    )
-    return items
+    """Collect every string in the response modules, so a new constant can't be missed."""
+    return [
+        (f"{module.__name__}.{name}", text)
+        for module in (responses, fake_shell)
+        for name, value in vars(module).items()
+        if not name.startswith("__")
+        for text in _strings_in(value)
+    ]
 
 
 def test_all_authored_responses_pass_safety_blocklist() -> None:

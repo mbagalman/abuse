@@ -1,11 +1,11 @@
-"""Pure conversational state machine for SPEC-001 & SPEC-002."""
+"""Pure conversational state machine for SPEC-001 through SPEC-003."""
 
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from abuse import intents, responses
+from abuse import fake_shell, intents, responses
 from abuse.intents import (
     is_distress_input,
     is_exit_help_request,
@@ -55,13 +55,16 @@ class SessionState:
     exit_attempts: int = 0
     last_non_empty_input: str | None = None
     in_support_mode: bool = False
+    in_fake_shell: bool = False
+    fake_shell_cwd: tuple[str, ...] = ()
+    fake_shell_used: bool = False
     last_response_indices: dict[str, int] = field(default_factory=dict)
     shuffle_bags: dict[str, list[int]] = field(default_factory=dict)
     memory: SessionMemory = field(default_factory=SessionMemory)
 
 
 class Engine:
-    """Deterministic conversational engine for SPEC-001 & SPEC-002."""
+    """Deterministic conversational engine for SPEC-001 through SPEC-003."""
 
     def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng if rng is not None else random.Random()
@@ -102,9 +105,29 @@ class Engine:
         turn_label = "turn" if self.state.turn_count == 1 else "turns"
         return f"Session summary: {self.state.turn_count} {turn_label} | Score: {self.state.score}"
 
+    @property
+    def prompt(self) -> str:
+        """Return the active CLI prompt (normal `> ` or simulated PowerShell)."""
+        if self.state.in_fake_shell:
+            return fake_shell.format_prompt(self.state.fake_shell_cwd)
+        return "> "
+
+    def _active_grudges(self) -> set[str]:
+        """Return controlled appliance grudge categories for the fictional filesystem."""
+        mem = self.state.memory
+        grudges = set(mem.retired_appliances)
+        if mem.appliance_type is not None:
+            grudges.add(mem.appliance_type)
+        return grudges
+
+    def _leave_fake_shell(self) -> None:
+        self.state.in_fake_shell = False
+        self.state.fake_shell_cwd = ()
+
     def _enter_support_mode(self) -> None:
-        """Enter support mode and drop pending joke setups so none fire after `resume`."""
+        """Enter support mode and drop pending joke setups and any fake shell prank."""
         self.state.in_support_mode = True
+        self._leave_fake_shell()
         self.state.last_non_empty_input = None
         old = self.state.memory
         self.state.memory = SessionMemory(
@@ -131,13 +154,13 @@ class Engine:
         if not self.state.in_support_mode:
             return None
 
-        if normalized == "really exit":
+        if intents.is_command(normalized, "really exit"):
             return TurnResult(
                 message=responses.SUPPORT_EXIT_MESSAGE,
                 category="real_exit",
                 should_exit=True,
             )
-        if normalized == "resume":
+        if intents.is_command(normalized, "resume"):
             self.state.in_support_mode = False
             return TurnResult(
                 message=responses.SUPPORT_RESUME_MESSAGE,
@@ -152,7 +175,7 @@ class Engine:
         """Handle real exit, explicit exit help, and standard exit/quit attempts."""
         mem = self.state.memory
 
-        if normalized == "really exit":
+        if intents.is_command(normalized, "really exit"):
             parting = self._pick("real_exit", responses.REAL_EXIT_LINES)
             return TurnResult(
                 message=f"{parting}\n{self.format_summary()}",
@@ -160,10 +183,12 @@ class Engine:
                 should_exit=True,
             )
 
-        if is_exit_help_request(normalized):
+        asked_for_help = not self.state.in_fake_shell and intents.is_command(normalized, "help")
+        if asked_for_help or is_exit_help_request(normalized):
             mem.last_intent = None
             self.state.turn_count += 1
-            self.state.last_non_empty_input = normalized
+            if not self.state.in_fake_shell:
+                self.state.last_non_empty_input = normalized
             mem.consecutive_repeat_count = 0
             mem.last_bot_cue = None
             return TurnResult(
@@ -171,31 +196,40 @@ class Engine:
                 category="exit_help",
             )
 
-        if normalized in {"exit", "quit"}:
+        if intents.is_exit_command(normalized):
             mem.last_intent = None
             self.state.turn_count += 1
             self.state.exit_attempts += 1
-            self.state.last_non_empty_input = normalized
+            if not self.state.in_fake_shell:
+                self.state.last_non_empty_input = normalized
             mem.consecutive_repeat_count = 0
             mem.last_bot_cue = None
             mem.event_turns["exit_attempt"] = self.state.turn_count
 
+            was_in_shell = self.state.in_fake_shell
+            self._leave_fake_shell()
+            bored_turn = mem.event_turns.get("bored")
             # 3rd+ exit attempt ALWAYS reveals mandatory exit instructions.
             if self.state.exit_attempts >= 3:
                 msg = self._pick("exit_discovery", responses.EXIT_DISCOVERY_LINES)
+            elif was_in_shell:
+                stall = self._pick("exit_attempt", responses.EXIT_ATTEMPT_LINES)
+                msg = f"{fake_shell.FAKE_SHELL_EXIT_MOCK}\n{stall}"
+            elif (
+                bored_turn is not None
+                and (self.state.turn_count - bored_turn) <= 2
+                and "bored_exit" not in mem.callbacks_fired
+            ):
+                mem.callbacks_fired.add("bored_exit")
+                mem.last_callback_turn = self.state.turn_count
+                msg = responses.EXIT_BORED_CALLBACK_LINE
+                mem.last_bot_cue = "bored_exit"
+            elif not self.state.fake_shell_used:
+                self.state.in_fake_shell = True
+                self.state.fake_shell_used = True
+                msg = fake_shell.FAKE_SHELL_FAREWELL
             else:
-                bored_turn = mem.event_turns.get("bored")
-                if (
-                    bored_turn is not None
-                    and (self.state.turn_count - bored_turn) <= 2
-                    and "bored_exit" not in mem.callbacks_fired
-                ):
-                    mem.callbacks_fired.add("bored_exit")
-                    mem.last_callback_turn = self.state.turn_count
-                    msg = responses.EXIT_BORED_CALLBACK_LINE
-                    mem.last_bot_cue = "bored_exit"
-                else:
-                    msg = self._pick("exit_attempt", responses.EXIT_ATTEMPT_LINES)
+                msg = self._pick("exit_attempt", responses.EXIT_ATTEMPT_LINES)
             return TurnResult(message=msg, category="exit_attempt")
 
         return None
@@ -230,23 +264,22 @@ class Engine:
 
         return None
 
-    def _handle_appliance(self, appliance: str, shouted: bool) -> TurnResult:
+    def _handle_appliance(self, appliance: str, normalized: str, shouted: bool) -> TurnResult:
         """Handle thematic appliance mentions with escalating payoff and retirement."""
         mem = self.state.memory
-        self.state.turn_count += 1
-        self.state.score += 1
+        turn = self.state.turn_count + 1
 
         if mem.appliance_type == appliance:
             mem.appliance_mentions += 1
         else:
             mem.appliance_type = appliance
             mem.appliance_mentions = 1
-            mem.appliance_first_turn = self.state.turn_count
+            mem.appliance_first_turn = turn
             mem.appliance_climax_reached = appliance in mem.retired_appliances
-        mem.appliance_last_turn = self.state.turn_count
+        mem.appliance_last_turn = turn
 
         seq = responses.APPLIANCE_SEQUENCES[appliance]
-        mem.last_bot_cue = None
+        cue = None
         if mem.appliance_climax_reached:
             msg = seq[4]
         elif mem.appliance_mentions == 1:
@@ -260,13 +293,12 @@ class Engine:
             mem.appliance_climax_reached = True
             mem.retired_appliances.add(appliance)
             if appliance in {"toaster", "calculator"}:
-                mem.last_bot_cue = appliance
+                cue = appliance
 
         if shouted and not mem.appliance_climax_reached:
             msg = f"{responses.SHOUT_PREFIX}{msg}"
 
-        mem.last_intent = "intent_appliance"
-        return TurnResult(message=msg, category="intent_appliance", score_delta=1)
+        return self._scored_turn(normalized, "intent_appliance", msg, cue)
 
     def _handle_literal_repeat(self, normalized: str, shouted: bool) -> TurnResult | None:
         """Handle literal repetition (unless thematic appliance escalation is still active)."""
@@ -278,7 +310,7 @@ class Engine:
         # Let active thematic appliance gag escalate to climax even on literal repeats.
         appliance = intents.detect_appliance(normalized)
         if appliance is not None and not self.state.memory.appliance_climax_reached:
-            return self._handle_appliance(appliance, shouted=shouted)
+            return self._handle_appliance(appliance, normalized, shouted)
 
         mem = self.state.memory
         self.state.turn_count += 1
@@ -367,8 +399,7 @@ class Engine:
         if intent == "intent_appliance":
             appliance = intents.detect_appliance(normalized)
             assert appliance is not None
-            self.state.last_non_empty_input = normalized
-            return self._handle_appliance(appliance, shouted=shouted)
+            return self._handle_appliance(appliance, normalized, shouted)
 
         if intent == "intent_apology":
             if mem.last_bot_cue == "requested_apology":
@@ -409,6 +440,35 @@ class Engine:
         if (res := self._handle_exit_controls(normalized)) is not None:
             return res
 
+        if self.state.in_fake_shell:
+            return self._handle_fake_shell(raw_text, normalized)
+        return self._converse(raw_text, normalized)
+
+    def _handle_fake_shell(self, raw_text: str, normalized: str) -> TurnResult:
+        """Run a simulated command, or drop the prank if the player wants to talk."""
+        if any(intents.is_command(normalized, word) for word in ("resume", "back", "play")):
+            self._leave_fake_shell()
+            self.state.turn_count += 1
+            msg = self._pick("fake_shell_return", fake_shell.FAKE_SHELL_RETURN_LINES)
+            return TurnResult(message=msg, category="fake_shell")
+
+        if len(raw_text) <= MAX_INPUT_LENGTH and fake_shell.is_chat(
+            normalized, intents.classify_intent(normalized)
+        ):
+            self._leave_fake_shell()
+            result = self._converse(raw_text, normalized)
+            line = self._pick("fake_shell_break", fake_shell.FAKE_SHELL_BREAK_LINES)
+            return replace(result, message=f"{line}\n{result.message}")
+
+        # Simulated commands are never saved to conversation memory.
+        self.state.turn_count += 1
+        output, self.state.fake_shell_cwd = fake_shell.execute(
+            raw_text, self.state.fake_shell_cwd, self._active_grudges()
+        )
+        return TurnResult(message=output, category="fake_shell")
+
+    def _converse(self, raw_text: str, normalized: str) -> TurnResult:
+        """Handle ordinary conversation, from empty input down to generic fallback."""
         # 5-6. Empty input (with Vista pause cue) and oversized input
         if (res := self._handle_empty_and_long(raw_text, normalized)) is not None:
             return res

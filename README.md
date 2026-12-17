@@ -1,0 +1,48 @@
+# Verbal Abuse (21st-Century Edition)
+
+A joke program that insults you on purpose, in your terminal. It's a modern take on *Abuse*, the 1981 Atari 800 novelty from Don't Ask Computer Software.
+
+The computer is smug, petty and nostalgic for 1981. It remembers what you called it, and it would never admit that it wants you to stay.
+
+```text
+> You're a toaster.
+A toaster? I have sixteen logical processors and you're comparing me to an appliance with a darkness setting?
+```
+
+## Play
+
+You need Python 3.11 or later. There is nothing else to install.
+
+```text
+pip install -e .
+abuse
+```
+
+To run it without installing, set `PYTHONPATH` to `src` and run `python -m abuse`.
+
+## Leave
+
+Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke, but asking for `help` or saying "I want to leave" always gets you the real instructions.
+
+## Before you play
+
+- **It is meant to be rude.** The insults target your typing, your wit and your attitude, never who you are.
+- **It tries to notice when you're not joking.** If you mention self-harm, despair or a death, it drops the act and points to real help. It does this by matching phrases, so it will miss things. It is not a substitute for a person. In the US and Canada you can call or text 988 at any time.
+- **It is offline and private.** Nothing you type is saved, sent or run as a command, and the jokes about your hardware and files are made up.
+
+## Develop
+
+```text
+pip install pytest ruff
+python -m pytest
+ruff check src tests
+```
+
+| Where | What |
+| :--- | :--- |
+| [persona.md](./persona.md) | Who the computer is and how it talks |
+| [development-plan.md](./development-plan.md) | Roadmap and content rules |
+| [specs/](./specs) | One spec per feature, plus sample playthroughs |
+| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `responses.py` (jokes), `fake_shell.py` (the false exit) |
+
+If the game mocks something it shouldn't have, add the phrase to `tests/test_safety_phrasings.py` first, then fix the pattern.

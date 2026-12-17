@@ -36,8 +36,13 @@ _DISTRESS_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?<!\byoure )(?<!\byou are )(?<!\byoud be )(?<!\byou would be )\bbetter\s+off\s+dead\b"),
     re.compile(r"\bbetter\s+off\s+without\s+me\b|\b(?:nobody|no\s+one)\s+(?:would\s+miss|loves)\s+me\b"),
     re.compile(r"\bhate\s+my\s?self\b"),
-    re.compile(rf"\b(?:im|i\s+am|i\s+feel|feeling)\s+(?:like\s+)?{_INTENSIFIERS}(?:worthless|hopeless|burden|failure|depressed)\b"),
-    re.compile(rf"\bi\s+feel\s+(?:like\s+)?{_INTENSIFIERS}(?:useless|pathetic|broken)\b"),
+    re.compile(rf"\b(?:im|i\s+am|i\s+feel|(?<!you )feeling)\s+(?:like\s+)?{_INTENSIFIERS}(?:worthless|hopeless|burden|failure|depressed|miserable|broken)\b"),
+    # "I feel terrible about calling you that" is an apology, not a disclosure.
+    re.compile(
+        rf"\b(?:i\s+feel|(?<!you )feeling)\s+(?:like\s+)?{_INTENSIFIERS}"
+        r"(?:useless|pathetic|terrible|awful|horrible|trash|garbage)\b"
+        r"(?!\s+(?:about|for)\s+(?:that|it|this|calling|insulting|saying|what\s+i\s+said)\b)"
+    ),
 )
 
 # Must sit directly before a distress phrase, so it denies that phrase and no other.
@@ -67,15 +72,33 @@ _GRIEF_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 # Mild self-insults stay in the game, but the computer must never agree with them.
 _SELF_DEPRECATION_RE = re.compile(
-    rf"\b(?:im|i\s+am|i\s+feel(?:\s+like)?|feeling(?:\s+like)?)\s+{_INTENSIFIERS}"
-    r"(?:stupid|idiot|moron|dumb|dumbass|useless|pathetic|loser|trash|garbage|lame|annoying|broken|terrible|awful|worst)\b"
+    rf"\b(?:im|i\s+am)\s+{_INTENSIFIERS}"
+    r"(?:stupid|idiot|moron|dumb|dumbass|useless|pathetic|loser|trash|garbage|lame|annoying|terrible|awful|worst)\b"
+    rf"|\b(?:i\s+feel|feeling)\s+(?:like\s+)?{_INTENSIFIERS}"
+    r"(?:stupid|idiot|moron|dumb|dumbass|loser|lame|annoying)\b"
 )
 
-_EXIT_HELP_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\bhow\s+(?:do\s+i|to|can\s+i)\s+(?:actually\s+)?(?:exit|quit|leave|get\s+out|escape)\b"),
-    re.compile(r"\bhow\s+(?:do\s+i|to|can\s+i)\s+(?:actually\s+)?(?:close|stop)\s+(?:this|the\s+game|the\s+app|the\s+program|playing)\b"),
-    re.compile(r"\b(?:please\s+|seriously[,\s]+)?let\s+me\s+out\b"),
+# What may follow "leave"/"quit"/"get out" when the player means this program, not a job or a debt.
+_LEAVE_TAIL = (
+    r"(?=\s*(?:$|[?.!,;])|\s+(?:of\s+)?(?:this|here|it|that|now|home|please|abuse|already|without|"
+    r"(?:the\s+|your\s+)?(?:game|app|program|terminal|prompt|shell|powershell|conversation))\b)"
 )
+_EXIT_HELP_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\bhow\s+(?:do\s+i|to|can\s+i)\s+(?:(?:actually|even|just|really)\s+)*"
+        r"(?:exit|quit|leave|get\s+out|escape)\b" + _LEAVE_TAIL
+    ),
+    re.compile(
+        r"\bhow\s+(?:do\s+i|to|can\s+i)\s+(?:(?:actually|even|just|really)\s+)*"
+        r"(?:close|stop)\s+(?:this|the\s+game|the\s+app|the\s+program|playing)\b"
+    ),
+    re.compile(r"\blet\s+me\s+out\b|\blet\s+me\s+(?:leave|go|exit|quit)\b" + _LEAVE_TAIL),
+    re.compile(
+        r"\b(?:i\s+(?:just\s+|really\s+)?(?:want\s+to|wanna|need\s+to)|i(?:'d|\s+would)\s+like\s+to|can\s+i|may\s+i)\s+"
+        r"(?:(?:please|just)\s+)*(?:leave|go|exit|quit|get\s+out|stop\s+playing)\b" + _LEAVE_TAIL
+    ),
+)
+_EXIT_COMMAND_RE = re.compile(r"(?:exit|quit|logout)(?:\s*\(\)|\s+-?\d+)?[\s.!;]*")
 
 _APPLIANCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("toaster", re.compile(r"\btoasters?\b")),
@@ -85,13 +108,30 @@ _APPLIANCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 # An object in the room isn't necessarily an accusation against the terminal.
-_APPLIANCE_JAB = re.compile(
-    r"\b(?:you(?:'re|re| are| (?:sound|look|act) like| remind me of| resemble)|"
-    r"are you|call(?:ed|ing)? you|ur|worse than|still)\s+"
-    r"(?:(?:a|an|my|the|like|just|only|really|basically|still|glorified|angry|stupid|"
-    r"dumb|oversized|overpriced|broken|fancy|little|talking|expensive|useless)\s+)*$"
+# In "you're a ...", "you sound like a ..." or "are you a ...", the text after the opener is the gap.
+_YOU_ARE_RE = re.compile(
+    r"\b(?:you(?:'re|re|\s+are)|ur|are\s+you|call(?:ed|ing)?\s+you|"
+    r"you\s+(?:(?:just|really|even|still)\s+)?(?:sound|look|act|smell|work|think)\s+like|"
+    r"you\s+remind\s+me\s+of|you\s+resemble)\b"
 )
-_APPLIANCE_DENIAL = re.compile(r"\b(?:not|never|no|isn'?t|aren'?t|wasn'?t)\s+(?:really\s+)?(?:a\s+)?(?:glorified\s+)?$")
+# Words in the gap showing the appliance is owned, used or elsewhere, not a description of "you".
+_GAP_BLOCKER_RE = re.compile(
+    r"\b(?:i|we|he|she|they|my|your|his|her|our|their|to|in|on|at|near|with|from|for|by|about|"
+    r"(?!talking|boring|annoying|walking|nothing)\w+ing)\b"
+)
+_COMPARISON_RE = re.compile(r"\b(?:like|as|than)\b")
+# "you smug little toaster": no verb and no article between "you" and the appliance.
+_VOCATIVE_RE = re.compile(
+    r"^(?:\w+[ ,]+)?you(?:\s+(?!(?:a|an|the|my|your|some|any|two|and|or|to|have|had|has|own|got|need|want|"
+    r"like|love|hate|see|know|buy|bought|sell|use|used|fix|fixed|break|broke|make|print|hear)\b)[a-z-]+)*\s+$"
+)
+_APPLIANCE_DENIAL = re.compile(
+    r"\b(?:not|never|no|isn'?t|aren'?t|wasn'?t)\s+(?:(?:really|actually|like)\s+)*"
+    r"(?:(?:a|an|the)\s+(?:\w+\s+)?)?$"
+)
+_SHORT_TAUNT_RE = re.compile(
+    r"(?:(?:yes|yep|you|are|a|an|no|ok|still|just|glorified|stupid|come on|hey|dumb|again|angry|little)[ ,.!]+)*"
+)
 _NEGATED_REMARK = re.compile(
     r"\b(?:not|never|isn'?t|aren'?t|wasn'?t|don'?t|didn'?t|won'?t|can'?t)\s+"
     r"(?:(?:really|very|that|so|even|a|an|going to)\s+)*"
@@ -100,7 +140,11 @@ _NEGATED_REMARK = re.compile(
     r"|\byou win (?:nothing|absolutely nothing)\b|\b(?:not|don'?t) think you win\b"
 )
 
-_NOSTALGIA_RE = re.compile(r"\b(atari|1981|basic|cassette|windows\s+vista|vista|windows\s+me)\b")
+_NOSTALGIA_RE = re.compile(
+    r"\b(?:atari|1981|cassette|vista|windows\s+me)\b"
+    # The language, not the adjective in "basic decency".
+    r"|^basic[.!?]*$|\b(?:gw|visual|quick|in|use|used|learned|wrote|remember|miss|know)[\s-]+basic\b(?!\s+\w)"
+)
 _AI_TECH_RE = re.compile(
     r"\b(python|script|if[\s-]?statements?|chatbot|chat\s+bot|artificial\s+intelligence|"
     r"ai|llm|gpt|del\s+abuse|import\s+abuse|source\s+code|algorithm)\b"
@@ -112,6 +156,7 @@ _UNPLUG_RE = re.compile(
 
 _NEGATED_COMPLIMENT_RE = re.compile(
     r"\b(?:not|never|hardly|barely|aren'?t|isn'?t|wasn'?t)\s+(?:very\s+|that\s+|even\s+)?(?:funny|smart|clever|good|impressive|helpful|cool|hilarious|brilliant|awesome)\b"
+    r"|\b(?:no|zero)\s+respect\b|\bdisrespectful\b"
 )
 _SARCASTIC_INSULT_RE = re.compile(
     r"\b(?:funny\s+looking|like\s+how\s+(?:stupid|dumb|bad|useless)|think\s+you'?re\s+so\s+smart)\b"
@@ -123,10 +168,14 @@ _INSULT_RE = re.compile(
 
 _COMPLIMENT_RE = re.compile(
     r"\b(funny|hilarious|smart|clever|genius|good\s+job|great\s+job|nice\s+one|"
-    r"i\s+like\s+you|love\s+you|impressive|brilliant|well\s+played|awesome|respect)\b"
+    r"i\s+like\s+you|love\s+you|impressive|brilliant|well\s+played|awesome|i\s+(?:\w+\s+)?respect|(?:much|mad)\s+respect)\b|^respect[.!]*$"
 )
 _APOLOGY_RE = re.compile(
     r"\b(sorry|my\s+bad|apologize|apologies|forgive\s+me|didn't\s+mean\s+it|did\s+not\s+mean\s+it)\b"
+)
+_REMORSE_RE = re.compile(
+    r"\bi\s+feel\s+(?:\w+\s+)?(?:bad|terrible|awful|horrible|guilty)\s+(?:about|for)\s+"
+    r"(?:that|it|this|calling|insulting|saying|what\s+i\s+said)\b"
 )
 _SURRENDER_RE = re.compile(
     r"\b(you\s+win|i\s+give\s+up|i\s+surrender|touch[eé]|congratulations|congrats|you\s+got\s+me|fair\s+enough)\b"
@@ -164,8 +213,11 @@ _GIBBERISH_ALLOWLIST: frozenset[str] = frozenset(
         "nth", "rhythm", "myths", "crypt", "glyph", "lynx", "sync", "brrr", "grrr",
     }
 )
-_KEYBOARD_SMASH_RE = re.compile(r"(asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert|erty|zxcv|xcvb)")
-_REPEAT_CHAR_RE = re.compile(r"(.)\1{4,}")
+_KEYBOARD_SMASH_RE = re.compile(
+    # No "wert" or "erty": they appear in property, liberty and poverty.
+    r"asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|rtyu|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm"
+)
+_ONE_LETTER_TOKEN_RE = re.compile(r"([a-z])\1{4,}")
 
 
 def normalize_input(raw_text: str) -> str:
@@ -207,21 +259,45 @@ def is_exit_help_request(normalized: str) -> bool:
     return any(pattern.search(normalized) for pattern in _EXIT_HELP_PATTERNS)
 
 
+def is_exit_command(normalized: str) -> bool:
+    """Return True for `exit`/`quit` and shell variants such as `exit 0` and `exit()`."""
+    return bool(_EXIT_COMMAND_RE.fullmatch(normalized))
+
+
+def is_command(normalized: str, command: str) -> bool:
+    """Match a whole-line command, ignoring quotes or punctuation copied along with it."""
+    return normalized.strip(" .!'\"") == command
+
+
+def _is_appliance_jab(clause: str, start: int, end: int) -> bool:
+    """Return True if the appliance at clause[start:end] describes the computer."""
+    before, after = clause[:start], clause[end:]
+    if re.search(r"\bthan\s+you\b", after) or re.fullmatch(r"\s*at\s+least\s+(?:a|an|my)\s+", before):
+        return True
+    if _APPLIANCE_DENIAL.search(before):
+        return False
+    if re.search(r"\bworse\s+than\s+(?:a|an|my)\s+$", before) or _VOCATIVE_RE.search(before.lstrip()):
+        return True
+    openers = list(_YOU_ARE_RE.finditer(before))
+    if not openers:
+        return False
+    opener, gap = openers[-1].group(), before[openers[-1].end():]
+    compared = "remind" in opener or _COMPARISON_RE.search(opener + gap)
+    return bool(compared) or not _GAP_BLOCKER_RE.search(gap)
+
+
 def detect_appliance(normalized: str) -> str | None:
     """Recognize direct comparisons and short taunts, not incidental mentions."""
     for name, pattern in _APPLIANCE_PATTERNS:
+        for clause in re.split(r"[;.!?]+", normalized):
+            if any(_is_appliance_jab(clause, m.start(), m.end()) for m in pattern.finditer(clause)):
+                return name
         match = pattern.search(normalized)
-        if not match:
-            continue
-        before = normalized[:match.start()]
-        if _APPLIANCE_DENIAL.search(before):
-            continue
-        short_taunt = re.fullmatch(
-            r"(?:(?:yes|yep|you|are|a|an|no|ok|still|just|glorified|stupid|come on|hey|dumb|again|angry|little)[ ,.!]+)*",
-            before,
-        )
-        if _APPLIANCE_JAB.search(before) or (
-            short_taunt and normalized[match.end():].strip(" .,!?") in {"", "again"}
+        if (
+            match
+            and _SHORT_TAUNT_RE.fullmatch(normalized[: match.start()])
+            and not _APPLIANCE_DENIAL.search(normalized[: match.start()])
+            and normalized[match.end():].strip(" .,!?") in {"", "again"}
         ):
             return name
     return None
@@ -340,7 +416,7 @@ def is_gibberish(normalized: str) -> bool:
         return False
     if all(t in _GIBBERISH_ALLOWLIST for t in alpha_tokens):
         return False
-    if _KEYBOARD_SMASH_RE.search(normalized) or _REPEAT_CHAR_RE.search(normalized):
+    if any(_KEYBOARD_SMASH_RE.search(t) or _ONE_LETTER_TOKEN_RE.fullmatch(t) for t in alpha_tokens):
         return True
     # Single long token with no vowels at all (not in allowlist)
     return len(alpha_tokens) == 1 and len(alpha_tokens[0]) >= 5 and not any(
@@ -367,6 +443,9 @@ def classify_intent(normalized: str) -> str | None:
     if _UNPLUG_RE.search(normalized):
         return "intent_unplug"
 
+    if _REMORSE_RE.search(normalized):
+        return "intent_apology"
+
     # 3. Negated compliments, sarcastic compliments, and direct insults
     if _NEGATED_COMPLIMENT_RE.search(normalized) or _SARCASTIC_INSULT_RE.search(normalized) or _INSULT_RE.search(normalized):
         return "intent_insult"
@@ -386,6 +465,8 @@ def classify_intent(normalized: str) -> str | None:
         return "intent_purpose"
     if _IDENTITY_RE.search(normalized):
         return "intent_identity"
+    if is_yes_no_question(normalized):  # "are you sure?" is not a dismissal
+        return "intent_question"
     if _DISMISSAL_RE.search(normalized) and not _NEGATED_BOREDOM_RE.search(normalized):
         return "intent_dismissal"
     if _GREETING_RE.search(normalized):
