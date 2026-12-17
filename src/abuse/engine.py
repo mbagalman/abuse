@@ -1,4 +1,4 @@
-"""Pure conversational state machine for SPEC-001 through SPEC-004."""
+"""Pure conversational state machine for SPEC-001 through SPEC-005."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import random
 from dataclasses import dataclass, field, replace
 
 from abuse import discoveries, fake_shell, intents, moods, responses, scoring
+from abuse.discoveries import Achievement
 from abuse.intents import (
     is_distress_input,
     is_exit_help_request,
@@ -47,8 +48,8 @@ class SessionMemory:
     consecutive_repeat_count: int = 0
     callbacks_fired: set[str] = field(default_factory=set)
     last_callback_turn: int | None = None
+    last_hint_turn: int | None = None
     breakfast_wait_turns: int | None = None
-    breakfast_done: bool = False
 
 
 @dataclass
@@ -73,7 +74,7 @@ class SessionState:
     neutral_turn_streak: int = 0
     credited_topics: set[str] = field(default_factory=set)
     credited_bonuses: set[str] = field(default_factory=set)
-    achievements: list[str] = field(default_factory=list)
+    achievements: list[Achievement] = field(default_factory=list)
     fake_shell_ledger: str | None = None
     last_event_id: str | None = None
     last_response_indices: dict[str, int] = field(default_factory=dict)
@@ -82,7 +83,7 @@ class SessionState:
 
 
 class Engine:
-    """Deterministic conversational engine for SPEC-001 through SPEC-004."""
+    """Deterministic conversational engine for SPEC-001 through SPEC-005."""
 
     def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng if rng is not None else random.Random()
@@ -147,7 +148,7 @@ class Engine:
             records.add(self.state.fake_shell_mood_file)
         # The impressed mood lasts one reply, so remember that it happened rather than
         # requiring the player to type `exit` at exactly the right moment.
-        if {"cross_examination", "good_listener"} & set(self.state.achievements):
+        if {Achievement.CROSS_EXAMINATION, Achievement.GOOD_LISTENER} & set(self.state.achievements):
             records.add("mood_impressed")
         return records
 
@@ -463,6 +464,40 @@ class Engine:
             return use("compliment", responses.MEMORY_CALLBACKS["compliment"])
         return None
 
+    def _hint(self, intent: str, text: str) -> str | None:
+        """Offer a clue only in spare dialogue, never over a setup or a payoff."""
+        mem = self.state.memory
+        turn = self.state.turn_count + 1
+        if mem.last_hint_turn is not None and turn - mem.last_hint_turn < CALLBACK_COOLDOWN:
+            return None
+
+        titles = self.state.achievements
+        prompt = text.strip(" .!?")
+        key = None
+        if intent == "intent_nostalgia" and Achievement.TIME_TRAVELER not in titles:
+            if "basic" in prompt:
+                key = "basic"
+            elif "atari" in prompt:
+                key = "atari"
+        elif prompt in {"what can you do", "what else can you do"}:
+            key = "grudge"
+        elif titles and not self.state.in_fake_shell:
+            idle = intent == "fallback" and self.state.mood == "Smug"
+            impressed = Achievement.CROSS_EXAMINATION in titles or Achievement.GOOD_LISTENER in titles
+            if impressed and not self.state.fake_shell_used and (
+                prompt in {"what are you hiding", "any secrets"}
+                or (idle and "hint_ledger" in mem.callbacks_fired)
+            ):
+                key = "private"
+            elif idle or prompt in {"what did i win", "what's my score", "how am i doing"}:
+                key = "ledger"
+
+        if key is None or f"hint_{key}" in mem.callbacks_fired:
+            return None
+        mem.callbacks_fired.add(f"hint_{key}")
+        mem.last_hint_turn = turn
+        return responses.HINTS[key]
+
     def _commit_turn(
         self,
         text: str,
@@ -473,6 +508,8 @@ class Engine:
     ) -> TurnResult:
         """Record an ordinary turn after the scoring decision."""
         self.state.turn_count += 1
+        # Escalating appliance gags and self-directed remarks bypass the usual repeat handler.
+        repeated = text == self.state.last_non_empty_input
         # Even a conversational line at a simulated prompt may contain private arguments.
         if not self.state.in_fake_shell:
             self.state.last_non_empty_input = text
@@ -487,6 +524,7 @@ class Engine:
             mem.event_turns["script"] = self.state.turn_count
         if (
             mem.breakfast_wait_turns is not None
+            and not repeated
             and (category.startswith("intent_") or category in {"fallback", "confession_callback", "shell_discovery"})
         ):
             mem.breakfast_wait_turns += 1
@@ -495,6 +533,7 @@ class Engine:
     def _handle_followup(self, reply: str, normalized: str, shouted: bool) -> TurnResult:
         """Handle immediate cue follow-ups with SPEC-004 bonus scoring and moods."""
         cue_map: dict[str, str | None] = {
+            "company": "company",
             "toast_order": "toast_order",
             "atari_friend": "atari_friend",
             "branch_rebuttal": "branching_denial",
@@ -505,20 +544,26 @@ class Engine:
         delta = scoring.followup(self.state, reply)
         moods.advance(self.state, f"followup:{reply}", shouted=shouted, delta=delta)
         if reply == "branch_contradiction" and delta == 5:
-            discoveries.unlock(self.state, "cross_examination")
+            discoveries.unlock(self.state, Achievement.CROSS_EXAMINATION)
         elif reply == "sincere" and delta == 3:
-            discoveries.unlock(self.state, "good_listener")
+            discoveries.unlock(self.state, Achievement.GOOD_LISTENER)
         if reply == "branch_rebuttal":
             # If they miss the final move, reopen on the next distinct jab.
             self.state.script_jabs = 0
             if not delta:
                 return self._commit_turn(normalized, "intent_followup", responses.RETRY_DENIAL, delta, next_cue)
-        starts_breakfast = reply == "butter" and prev_cue == "toast_order" and not self.state.memory.breakfast_done
+        combined = reply == "toast_order" and "with butter" in normalized
+        starts_breakfast = (
+            combined or (reply == "butter" and prev_cue == "toast_order")
+        ) and Achievement.BREAKFAST_CLUB not in self.state.achievements
         message = responses.CUE_LINES[reply]
         if starts_breakfast:
+            next_cue = None
+            if combined:
+                message = responses.BUTTERED_ORDER
             message = f"{message} {discoveries.BREAKFAST_HINT}"
         result = self._commit_turn(normalized, "intent_followup", message, delta, next_cue)
-        # Start breakfast timer AFTER committing the separate butter turn (starts at 0).
+        # The order itself never advances the wait.
         if starts_breakfast:
             self.state.memory.breakfast_wait_turns = 0
         return result
@@ -577,11 +622,14 @@ class Engine:
         mood = moods.advance(self.state, intent, shouted=shouted, ai_jab=is_jab)
         voice = moods.voice(before, mood, intent)
 
+        if intent in responses.EXCHANGE_OPENERS:
+            return self._commit_turn(normalized, intent, prefix + responses.EXCHANGE_OPENERS[intent], delta, intent)
+
         topic = intents.relationship_topic(normalized)
         mem.last_bot_cue = "skeptical" if topic == "affection" else None
         msg = responses.PERSONAL_REPLIES[topic].get(before) if topic else None
         if msg is None:
-            msg = self._maybe_intent_callback(intent, normalized)
+            msg = self._maybe_intent_callback(intent, normalized) or self._hint(intent, normalized)
         if msg is None:
             if intent == "intent_surrender":
                 msg = self._pick(f"mood_surrender:{voice}", responses.MOOD_SURRENDER_POOLS[voice])
@@ -605,7 +653,7 @@ class Engine:
         return self._commit_turn(normalized, intent, prefix + msg, delta, mem.last_bot_cue)
 
     def respond(self, raw_text: str) -> TurnResult:
-        """Evaluate raw_text strictly according to SPEC-001 through SPEC-004 precedence."""
+        """Evaluate raw_text strictly according to SPEC-001 through SPEC-005 precedence."""
         normalized = normalize_input(raw_text)
 
         # 1. Safety & sticky support mode
@@ -624,7 +672,10 @@ class Engine:
         """Run a simulated command, or drop the prank if the player wants to talk."""
         route = None
         if len(raw_text) <= MAX_INPUT_LENGTH:
-            if "confession" in self.state.memory.read_events and intents.confession_reply(normalized):
+            mem = self.state.memory
+            if "confession" in mem.read_events and intents.confession_reply(
+                normalized, immediate=mem.last_bot_cue == "confession"
+            ):
                 route = ("chat", None)
             else:
                 route = fake_shell.conversation_route(normalized)
@@ -640,7 +691,7 @@ class Engine:
                 delta = scoring.award(self.state, "shell_discovery")
                 moods.advance(self.state, "shell_discovery", delta=delta)
                 if delta == 5:
-                    discoveries.unlock(self.state, "caught_in_the_act")
+                    discoveries.unlock(self.state, Achievement.CAUGHT_IN_THE_ACT)
                 cue = "shell_giveaway" if discovery == fake_shell.GIVEAWAY_LINE else None
                 result = self._commit_turn(normalized, "shell_discovery", discovery, delta, cue)
             else:
@@ -659,11 +710,14 @@ class Engine:
         self.state.turn_count += 1
         moods.interrupt(self.state)
         self.state.last_event_id = "fake_shell_cmd"
+        read_events: set[str] = set()
         output, self.state.fake_shell_cwd = fake_shell.execute(
             raw_text, self.state.fake_shell_cwd, self._shell_records(),
-            read_events=self.state.memory.read_events,
+            read_events=read_events,
             ledger_content=self.state.fake_shell_ledger,
         )
+        self.state.memory.read_events.update(read_events)
+        self.state.memory.last_bot_cue = "confession" if "confession" in read_events else None
         if output == fake_shell.FAKE_SHELL_UNKNOWN_CMD:
             index = self.state.unknown_commands
             self.state.unknown_commands += 1
@@ -683,16 +737,17 @@ class Engine:
         # SPEC-005: Immediate secret replies, exact `review`, and exact secret commands
         secret = discoveries.match_secret(self.state, normalized)
         if secret is not None:
-            cat, msg, next_cue, _ = secret
             self.state.turn_count += 1
             if not self.state.in_fake_shell:
                 self.state.last_non_empty_input = normalized
             self.state.memory.consecutive_repeat_count = 0
-            self.state.memory.last_intent = cat
-            self.state.memory.last_bot_cue = next_cue
+            if secret.category == "review" and self.state.achievements:
+                self.state.memory.callbacks_fired.add("hint_ledger")
+            self.state.memory.last_intent = secret.category
+            self.state.memory.last_bot_cue = secret.next_cue
             moods.interrupt(self.state)
-            self.state.last_event_id = cat
-            return TurnResult(message=msg, category=cat, score_delta=0)
+            self.state.last_event_id = secret.category
+            return TurnResult(message=secret.message, category=secret.category)
 
         shouted = intents.is_shouting(raw_text, normalized)
         if shouted:
@@ -710,11 +765,11 @@ class Engine:
         if reply:
             return self._handle_followup(reply, normalized, shouted=shouted)
         if "confession" in mem.read_events:
-            reaction = intents.confession_reply(normalized)
+            reaction = intents.confession_reply(normalized, immediate=mem.last_bot_cue == "confession")
             if reaction:
                 mem.read_events.remove("confession")
                 if reaction == "mutual":
-                    discoveries.unlock(self.state, "mutual_respect")
+                    discoveries.unlock(self.state, Achievement.MUTUAL_RESPECT)
                 moods.advance(self.state, "confession_callback", shouted=shouted)
                 return self._commit_turn(
                     normalized, "confession_callback", responses.CONFESSION_REPLIES[reaction],
@@ -737,7 +792,7 @@ class Engine:
             )
 
         # 11. Periodic memory callback -> otherwise mood-colored generic fallback (0 points)
-        callback_msg = self._maybe_intent_callback("fallback", normalized)
+        callback_msg = self._maybe_intent_callback("fallback", normalized) or self._hint("fallback", normalized)
         before = self.state.mood
         mood = moods.advance(self.state, "fallback", shouted=shouted)
         voice = moods.voice(before, mood, "fallback")

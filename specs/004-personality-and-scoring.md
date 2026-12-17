@@ -119,7 +119,7 @@ At shell entry, derive at most one additional fictional file from the current mo
 
 Reading a file awards nothing. Successfully reading `do_not_open.txt` sets a single flag. The next matching reaction at either prompt consumes it. “You like me!” gets a protest, while “I'd argue with you again too” gets “…Good.” This exchange earns one ordinary topic point. Listing, failing to read or trying to delete the file sets no flag. Support clears the flag. File contents never contain player text or change the host machine. Keep the existing one-visit rule.
 
-Hidden achievements and alternate endings are proposed in [SPEC-005](./005-discoveries-and-endings.md).
+[SPEC-005](./005-discoveries-and-endings.md) adds hidden achievements and alternate endings, extends access to the confession file and defines when a short reply can earn Mutual Respect.
 
 ## 6. Acceptance criteria
 
@@ -132,4 +132,4 @@ Hidden achievements and alternate endings are proposed in [SPEC-005](./005-disco
 - [x] Repeat identical seeded input sequences and compare outputs and state. Keep historical transcripts and publish fresh scored examples for v0.4.0. Update old participation-score assertions explicitly.
 - [ ] Play twenty turns each as a cooperative and an uncooperative player. Ask when they first noticed a mood change, what caused it and whether they wanted another turn. Record awkward lines and accidental rewards before marking the slice complete.
 
-The [v0.4.0 playthrough](./004-v0.4.0-playthrough.md) is historical. A replay test checks the [v0.4.1 playthrough](./004-v0.4.1-playthrough.md), including an interrupted challenge, a retry and the final tally.
+The [v0.4.0](./004-v0.4.0-playthrough.md) and [v0.4.1](./004-v0.4.1-playthrough.md) transcripts are historical. The [current respect route](./005-v0.5.1-respect-playthrough.md) has a replay test.

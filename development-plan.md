@@ -64,7 +64,7 @@ Safety verification is woven into **every** slice rather than isolated at the en
 | **3** | [`SPEC-003`](./specs/003-fake-powershell.md) | Fake PowerShell exit (`PS C:\...>`) with a fictional filesystem, command interception, and meta-pranks |
 | **4** | [`SPEC-004`](./specs/004-personality-and-scoring.md) | Non-linear personality states (`Smug`, `Annoyed`, `Defensive`, `Flustered`, `Suspicious`, `Bored`, and fleeting `Reluctantly Impressed`), meaningful scoring, and progression |
 | **5** | [`SPEC-005`](./specs/005-discoveries-and-endings.md) | Hidden Easter eggs, a fictional achievement file, running gags and alternate farewells |
-| **6** | `SPEC-006` | Terminal presentation polish (colors, cadence, subtle glitches) and 1981 Atari 800 / *S.A.M.* nostalgia touches |
+| **6** | [`SPEC-006` draft](./specs/006-terminal-presentation.md) | Optional retro startup, colors, comic timing, a subtle glitch and a nod to *S.A.M.* |
 
 ---
 

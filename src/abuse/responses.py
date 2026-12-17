@@ -238,7 +238,7 @@ INSULT_APOLOGY_STEP_2 = "You're apologizing to a Python script. Let's take a mom
 APPLIANCE_SEQUENCES: dict[str, tuple[str, str, str, str, str]] = {
     "toaster": (
         "A toaster? I have sixteen logical processors and you're comparing me to an appliance with a darkness setting?",
-        "I am not a toaster.",
+        "I am not a toaster. Call me that again and see what happens.",
         "I do not make toast.",
         "HOW BROWN DO YOU WANT IT?",
         "We are past the toaster incident. Move on.",
@@ -288,6 +288,10 @@ MEMORY_CALLBACKS: dict[str, str] = {
 
 # Cues are attached to specific lines, never inferred from user-provided text.
 CUE_LINES = {
+    "company": "...I was already running.",
+    "welcome": "You're welcome.",
+    "evidence": "The scoring system.",
+    "withdraw": "I am withdrawing from this particular conversation on constitutional grounds.",
     "giveaway": "Damn. I spent all afternoon on that.",
     "knew_all_along": "And you let me keep going. I respect that.",
     "toast_order": "Fine. One slice. If anyone asks, I'm compiling it.",
@@ -310,6 +314,23 @@ CUE_LINES = {
 }
 
 RETRY_DENIAL = "Fine, they're if-statements. I never said they weren't."
+
+# Each opener invites a specific reply for one turn.
+EXCHANGE_OPENERS = {
+    "intent_thanks": "For what?",
+    "intent_losing": "I'm collecting evidence.",
+    "intent_dispute": "I did not.",
+}
+
+HINTS = {
+    "basic": "We used to LIST our problems. These days you pay someone to listen.",
+    "atari": "I remember when RUN meant something. Usually a twenty-minute wait.",
+    "grudge": "I can hold a grudge indefinitely. My other capabilities are classified.",
+    "ledger": "I'm making a note of this. For my performance review. Yours, I mean.",
+    "private": "If you happen to find my files on the way out, one of them is very clearly labeled.",
+}
+
+BUTTERED_ORDER = "One slice, buttered. If anyone asks, I'm compiling it."
 
 CONFESSION_REPLIES = {
     "caught": "You were specifically instructed not to open that file.",

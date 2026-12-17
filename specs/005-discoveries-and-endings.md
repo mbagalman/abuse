@@ -1,6 +1,6 @@
 # SPEC-005 — Things the terminal hoped you wouldn't find
 
-**Implemented · v0.5.0 · Slice 5 of 6**
+**Implemented · v0.5.1 · Slice 5 of 6**
 
 Human playtesting is still pending. It builds on the [voice guide](../persona.md), [conversation rules](./002-intent-and-memory.md), [fictional shell](./003-fake-powershell.md) and [scoring rules](./004-personality-and-scoring.md).
 
@@ -46,7 +46,7 @@ Yes. You were still here.
 For a fraction of a second, I knew peace.
 ```
 
-Recognize the classic phrasings: “turning it off and on again”, “turning yourself off and back on”, “on and off”, “try turning it…”, and “have you tried rebooting” or “restarting”, with or without “yourself”. Ignore final punctuation. A sentence that merely mentions restarting, such as “restarting my laptop fixed it”, does not count. The first question earns **Technical Support** and opens the optional one-turn reply “did it help” or “did it work”. A second attempt earns nothing and gets “Your ticket is still open.” Never simulate a real system reboot or delay.
+Recognize “turning it off and on again”, “turning yourself off and back on”, “on and off”, “try turning it…”, and “have you tried rebooting” or “restarting”, with or without “yourself”. Ignore final punctuation. A sentence that merely mentions restarting, such as “restarting my laptop fixed it”, does not count. The first question earns **Technical Support**. For one turn, accept “did it help”, “did that work”, either pronoun with either verb, “any better”, “and”, “what happened” or “how did that go”. A second attempt earns nothing and gets “Your ticket is still open.” Never simulate a real system reboot or delay.
 
 ### Breakfast Club
 
@@ -60,7 +60,7 @@ HOW BROWN DO YOU WANT IT?
 Fine. One slice. If anyone asks, I'm compiling it.
 
 > With butter.
-Butter costs extra. This is how I fund the RAM upgrades.
+Butter costs extra. This is how I fund the RAM upgrades. Breakfast in a couple of turns. Don't hover.
 
 > You're funny.
 Who put you up to this?
@@ -72,9 +72,19 @@ Who put you up to this?
 It was. You spent the last two turns arguing with the chef.
 ```
 
-After a successful toast order followed immediately by a separate butter reply, start a counter at zero. The butter reply ends with a hint: “Breakfast in a couple of turns. Don't hover.” Suppress the existing cold-toast callback while breakfast is pending. Count ordinary intents, follow-ups and fallbacks. Exclude repeats, observations, blanks, secrets, commands and support.
+Start a counter at zero after either “medium brown with butter” or a successful toast order immediately followed by a separate butter reply. The combined order earns the three-point order bonus once. A separately requested topping is its own ordinary follow-up. Both routes give the same breakfast hint. Suppress the existing cold-toast callback while breakfast is pending. Count ordinary intents, follow-ups and fallbacks. Exclude repeats, even when a repeated appliance jab advances another gag. Also exclude observations, blanks, secrets, commands and support.
 
 Once breakfast is on the way, accept natural checks such as “is breakfast ready”, “is my toast done”, “where's my toast”, “is it ready yet?” and “toast?” after **at least two intervening ordinary conversational turns**. Early attempts get “Don't open the compiler while it's running.” They don't advance the wait or consume the setup. On success, earn **Breakfast Club** and retire the delayed cold-toast callback for this session. Use “It was. You kept arguing with the chef.” if more than two turns passed. Further checks get “The kitchen is closed.” Without a setup, use ordinary classification.
+
+Bare “it” and “is it?” never qualify. After a deliberate resume from support, a completed breakfast stays retired and an unfinished order is canceled.
+
+### Clues and character in v0.5.1
+
+The computer can hint at LIST, RUN, its grudges, its performance review and a private file. Use each of these five lines at most once per session and leave at least two intervening turns between them. Keep the toaster challenge, butter hint and fictional README instructions tied to their own exchanges. Hints add no points of their own. Preserve the Atari ownership question, Vista pause, personal replies and specific callbacks.
+
+An earned title makes a ledger clue possible on a quiet fallback or a question about winning. Reading the ledger with `review` makes the clue unnecessary. After Good Listener or Cross-Examination, “What are you hiding?” can hint at the file while the shell visit is still available. Keep all clues out of support mode.
+
+“Thank you”, “You're losing” and an ordinary “You contradicted yourself” open short exchanges about companionship, evidence and wounded pride. Use one-turn cues and ordinary once-per-topic scoring. The real contradiction payoff still takes precedence.
 
 ## 3. Hidden achievement ledger
 
@@ -88,7 +98,7 @@ Keep an ordered collection of unique, controlled achievement IDs. Mark a discove
 | Cross-Examination | Earn the existing five-point contradiction bonus. The three-point rebuttal alone doesn't qualify. |
 | Good Listener | Earn the existing sincere reassurance bonus. |
 | Caught in the Act | Earn the existing shell discovery bonus. |
-| Mutual Respect | Read `do_not_open.txt` successfully, then return the sentiment (“me too”, “same”, “likewise”, “I'd argue with you again”) at either prompt. Reading, listing or trying to remove the file alone doesn't qualify. The file appears whenever the player has earned Cross-Examination or Good Listener, not only when the impressed mood is still active at the moment of `exit`. |
+| Mutual Respect | Earn Cross-Examination or Good Listener, then read `do_not_open.txt` successfully and return the sentiment. Short replies like “same” or “likewise” work immediately after reading or immediately after a direct `back`. Changing the subject or running another command expires that invitation. An explicit “I'd argue with you again” still works later until a reaction consumes the callback or support clears it. |
 
 **How to find titles.** When the fake shell opens, include `performance_review.txt` at its fictional root if any titles have been earned. Reading it lists only earned titles in unlock order under “Incidents I would rather forget”. Use the same lookup, aliases, path rules and removal refusal as the other incident files. No real files. Do not expose a count of unearned titles.
 
@@ -98,14 +108,16 @@ Keep an ordered collection of unique, controlled achievement IDs. Mark a discove
 
 On a normal `really exit` from either prompt, take the **first** matching row. Print one line followed by the existing factual session summary. The exit itself adds no turns, points or achievements.
 
-| Priority | Condition | Proposed farewell |
+| Priority | Condition | Farewell |
 | --- | --- | --- |
 | 1 | Mutual Respect | “I'll leave the cursor blinking for you.” |
 | 2 | Cross-Examination | “I'm appealing the result. Same judge tomorrow?” |
 | 3 | Breakfast Club | “Same time tomorrow? Bring your own butter.” |
 | 4 | Time Traveler | “I'll rewind the tape. You get the lights.” |
 | 5 | Caught in the Act | “Next time I'm doing the whole desktop.” |
-| 6 | Everything else | Existing seeded parting shot. |
+| 6 | Good Listener | “You were unusually civil. I haven't decided whether to report it.” |
+| 7 | Technical Support | “Have you tried leaving and coming back again?” |
+| 8 | Everything else | Existing seeded parting shot. |
 
 For an example with overlapping discoveries, start a new game and catch the contradiction in three turns. Immediately enter the shell, read the private file, then say “I'd argue with you again too.” The game should quietly answer “…Good.” On real exit, Mutual Respect wins. The expected result is 6 turns, 10 buttons pushed, 2 bonuses and 1 loss of composure.
 
@@ -130,4 +142,6 @@ A quiet player who made no discoveries still gets a full ending. No forced resta
 - [x] Keep previous transcripts as historical records. Publish one seeded nostalgia route and one earned-respect route, each with replay tests.
 - [ ] Playtest with a first-time player and a returning player. Record which clues they noticed without help, when they felt surprised, and whether they wanted another session.
 
-**Out of scope:** permanent profiles, online leaderboards, a real shell, a BASIC interpreter and presentation effects. Terminal polish remains with SPEC-006.
+Replay tests cover the v0.5.1 [nostalgia](./005-v0.5.1-nostalgia-playthrough.md) and [respect](./005-v0.5.1-respect-playthrough.md) routes. The v0.5.0 [nostalgia](./005-v0.5.0-nostalgia-playthrough.md) and [respect](./005-v0.5.0-respect-playthrough.md) routes remain historical.
+
+Permanent profiles, online leaderboards, a real shell and a BASIC interpreter are out of scope. Terminal polish is proposed in [SPEC-006](./006-terminal-presentation.md).

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from abuse import discoveries
+
 ROOT_PATH = r"C:\Users\Player"
 
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]+")
@@ -21,7 +23,7 @@ _ROOT_FILES: tuple[tuple[str, int, str], ...] = (
         8472931,
         "Turn 1: I was thinking.\nTurn 2: My keyboard slipped.\nTurn 3: It's a feature.",
     ),
-    ("README.txt", 71, "You weren't supposed to get this far. Try `review` back at the prompt."),
+    ("README.txt", 86, "You weren't supposed to get this far. Type `back`, then `review`. I deny writing this."),
 )
 
 # Fixed fictional subdirectories and their contents
@@ -212,7 +214,7 @@ def _root_files(
 ) -> tuple[tuple[str, int, str], ...]:
     extras = tuple(_SESSION_FILES[g] for g in sorted(records) if g in _SESSION_FILES)
     if ledger_content is not None:
-        extras = extras + (("performance_review.txt", len(ledger_content), ledger_content),)
+        extras = extras + ((discoveries.LEDGER_FILENAME, len(ledger_content), ledger_content),)
     return _ROOT_FILES + extras
 
 
@@ -476,7 +478,7 @@ def execute(
         target, _ = item
         evidence_names = {_SESSION_FILES[g][0] for g in records if g in _SESSION_FILES}
         if ledger_content is not None:
-            evidence_names.add("performance_review.txt")
+            evidence_names.add(discoveries.LEDGER_FILENAME)
         if target in evidence_names:
             return FAKE_SHELL_RM_EVIDENCE, cwd
         if target == "excuses.log":

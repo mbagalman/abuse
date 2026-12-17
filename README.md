@@ -24,6 +24,8 @@ To run it without installing, set `PYTHONPATH` to `src` and run `python -m abuse
 
 Type `really exit` to see how many **buttons you pushed**, how many bonuses you earned and how often the computer lost its composure. Fresh topics earn a point. Catching the computer in a contradiction earns five. If you miss the punchline, you can try again. Each bonus pays out once.
 
+Some exchanges also earn hidden titles and change the computer's farewell. Listen for little hints when it reminisces or gets defensive. Discoveries last until you close the game.
+
 ## Leave
 
 Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke. Ask for `help` or say "I want to leave" for the real instructions. If the prompt changes, type `back` to keep playing. Don't paste private information into the game.
@@ -47,8 +49,9 @@ ruff check src tests
 | [persona.md](./persona.md) | Who the computer is and how it talks |
 | [development-plan.md](./development-plan.md) | Roadmap and content rules |
 | [specs/](./specs) | One spec per feature, plus sample playthroughs |
-| [v0.4.1 playthrough](./specs/004-v0.4.1-playthrough.md) | A tested 20-turn conversation with spoilers |
-| [SPEC-005 draft](./specs/005-discoveries-and-endings.md) | Proposed secrets, achievements and endings |
-| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `moods.py` (temperament), `scoring.py` (awards), `responses.py` (jokes), `fake_shell.py` (the false exit) |
+| v0.5.1 playthroughs | Tested [nostalgia](./specs/005-v0.5.1-nostalgia-playthrough.md) and [mutual respect](./specs/005-v0.5.1-respect-playthrough.md) routes with spoilers |
+| [SPEC-005](./specs/005-discoveries-and-endings.md) | Secrets, achievements and seven special farewells |
+| [SPEC-006 draft](./specs/006-terminal-presentation.md) | Proposed retro terminal presentation for review |
+| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `moods.py` (temperament), `scoring.py` (awards), `discoveries.py` (secrets and endings), `responses.py` (jokes), `fake_shell.py` (the false exit) |
 
 If the game mocks something it shouldn't have, add the phrase to `tests/test_safety_phrasings.py` first, then fix the pattern.

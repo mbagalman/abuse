@@ -230,7 +230,7 @@ def test_ctrl_c_while_printing_exits_cleanly(trigger: str, typed: str, goodbye: 
 
 @pytest.mark.parametrize(
     "name",
-    ["005-v0.5.0-nostalgia-playthrough.md", "005-v0.5.0-respect-playthrough.md"],
+    ["005-v0.5.1-nostalgia-playthrough.md", "005-v0.5.1-respect-playthrough.md"],
 )
 def test_published_playthroughs_reproduce(name: str) -> None:
     doc = (SPECS / name).read_text(encoding="utf-8")

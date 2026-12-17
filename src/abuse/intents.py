@@ -359,6 +359,20 @@ def _direct_reply(answer: str) -> str:
 def reply_to_cue(cue: str | None, text: str) -> str | None:
     """Return an authored reply key only when the immediate answer fits the prompt."""
     answer = text.strip(" .!?")
+    if cue == "intent_thanks" and answer in {
+        "keeping me company", "for keeping me company", "being here", "for being here",
+    }:
+        return "company"
+    if cue == "company" and answer in {"still", "even so", "thanks anyway", "i know"}:
+        return "welcome"
+    if cue == "intent_losing" and answer in {
+        "against whom", "against who", "against what", "what evidence", "of what",
+    }:
+        return "evidence"
+    if cue == "intent_dispute" and answer in {
+        "you just did", "you just did it again", "you did it again", "there you go again",
+    }:
+        return "withdraw"
     if cue == "shell_giveaway":
         if re.fullmatch(r"(?:it was |the |it was the )?(?:font|prompt|directory listing|files|toaster|folder names)", answer):
             return "giveaway"
@@ -432,10 +446,12 @@ def relationship_topic(text: str) -> str | None:
     return None
 
 
-def confession_reply(text: str) -> str | None:
+def confession_reply(text: str, *, immediate: bool) -> str | None:
     phrase = text.strip(" .!?")
-    if re.fullmatch(
-        r"(?:i'?d|i would) argue with you again(?: too)?|(?:i would|i'?d) too|me too|same(?: here)?|"
+    if re.fullmatch(r"(?:i'?d|i would) argue with you again(?:,? too)?", phrase):
+        return "mutual"
+    if immediate and re.fullmatch(
+        r"(?:i would|i'?d) too|me too|same(?: here)?|"
         r"likewise|ditto|(?:the )?feeling(?:'s| is) mutual|right back at you|back at you",
         phrase,
     ):
@@ -538,6 +554,13 @@ def classify_intent(normalized: str) -> str | None:
     # Self-directed insults must never be treated as insults aimed at the computer.
     if is_self_deprecation(normalized):
         return "intent_self_deprecation"
+    phrase = normalized.strip(" .!?")
+    if phrase in {"thanks", "thank you", "thanks for that"}:
+        return "intent_thanks"
+    if phrase in {"you're losing", "you are losing", "you're losing this argument"}:
+        return "intent_losing"
+    if phrase in {"you contradicted yourself", "you just contradicted yourself"}:
+        return "intent_dispute"
     topic = relationship_topic(normalized)
     if topic is not None:
         if topic in {"feelings", "affection"}:

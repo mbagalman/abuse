@@ -89,6 +89,17 @@ _SCRIPTS: tuple[tuple[str, ...], ...] = (
       for line in ("you like me", "that was sweet", "I'd argue with you again too")),
     ("", "", "", "exit", "type idle_report.txt"),
     # SPEC-005 secrets, the ledger and every ending
+    ("thanks", "keeping me company", "still"),
+    ("you're losing", "against whom?"),
+    ("you contradicted yourself", "you just did it again"),
+    ("what can you do?",),
+    ("atari basic",),
+    ("1981",),
+    ("list", "run", "what did i win?"),
+    (*CONTRADICTION, "what are you hiding?"),
+    (*TOAST[:-1], "medium with butter"),
+    ("nice one", "i mean it", "really exit"),
+    ("have you tried rebooting?", "really exit"),
     ("review",),
     ("list", "run", "list", "have you tried rebooting", "did it help", "have you tried rebooting", "review"),
     *((*TOAST, "butter", "is it ready", "hello", "lol", *extra, "toast?", "toast?", "review", "really exit")
