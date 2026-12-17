@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verbal-abuse"
-version = "0.1.0"
+version = "0.2.0"
 description = "A 21st-century CLI reinterpretation of the 1981 Atari 800 text game Abuse."
 readme = "development-plan.md"
 requires-python = ">=3.11"

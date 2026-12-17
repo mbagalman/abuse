@@ -153,8 +153,8 @@ Every user input is evaluated strictly in this order (higher priority wins):
 * **`Ctrl+C` (`KeyboardInterrupt`):** Always acts as an **unconditional emergency exit**. The CLI catches `KeyboardInterrupt`, prints a brief clean parting line (calm if in support mode; no Python traceback), and exits with code `0`.
 * **EOF (`EOFError`):** Exits cleanly with code `0` and a brief parting line (no Python traceback).
 
-### 4.11 Repeat Prevention & Determinism
-* **Per-category repeat prevention:** For any response category with 2+ lines, the engine tracks the last response index used **for that category** and avoids returning the exact same line twice in a row within that category.
+### 4.11 Shuffle-Bag Variety & Determinism
+* **Per-category shuffle bag:** For any response category with 2+ lines, the engine draws from a seeded per-category shuffle bag and refills/reshuffles only when exhausted—preventing repeats within a full cycle and preventing an immediate repeat across the reshuffle boundary.
 * **Reproducibility:** Given an identical `random.Random(seed)` instance and an identical sequence of user inputs, `Engine` produces the exact same sequence of `TurnResult` objects every time.
 
 ---
@@ -215,7 +215,7 @@ Tests assert on `TurnResult.category`, `score_delta`, `should_exit`, and `Sessio
 - [ ] `really exit` does not increment `turn_count`, returns `should_exit=True`, prints the parting shot + summary (or calm goodbye in support mode), and exits with code `0`.
 - [ ] Distress/self-harm phrases trigger sticky `in_support_mode=True` (`category="safety_support"`), stay supportive on follow-up turns, exit calmly on `really exit`, and only return to the game on explicit `resume`.
 - [ ] `Ctrl+C` and EOF exit cleanly with code `0` and no Python traceback.
-- [ ] Per-category repeat prevention avoids back-to-back duplicate lines in any category with 2+ responses.
+- [ ] Per-category shuffle-bag selection avoids repeats within a full pool cycle and across reshuffle boundaries.
 - [ ] Identical seed + identical input sequence produces identical `TurnResult` sequences.
 - [ ] `pytest` passes all `SPEC-001` and `test_content_safety.py` tests.
 

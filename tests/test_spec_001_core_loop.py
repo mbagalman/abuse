@@ -32,7 +32,7 @@ def test_startup_opening_does_not_increment_turn_count() -> None:
 
 def test_normal_turn_increments_turn_and_score() -> None:
     engine = Engine(rng=random.Random(42))
-    result = engine.respond("You are just a glorified calculator.")
+    result = engine.respond("The sky looks unusually purple tonight.")
     assert result.category == "fallback"
     assert result.score_delta == 1
     assert result.should_exit is False
@@ -76,15 +76,15 @@ def test_long_input_roasts_without_echoing_or_polluting_repeat_memory() -> None:
 
 def test_immediate_repetition_is_case_and_whitespace_insensitive() -> None:
     engine = Engine(rng=random.Random(42))
-    first = engine.respond("  Nice   one ")
-    second = engine.respond("NICE ONE")
-    punctuation_diff = engine.respond("nice one?")
+    first = engine.respond("  Purple   clouds ")
+    second = engine.respond("PURPLE CLOUDS")
+    punctuation_diff = engine.respond("purple clouds?")
 
     assert first.category == "fallback"
     assert second.category == "repeat"
     assert second.score_delta == 0
-    # Punctuation is preserved so "nice one?" is distinct from "nice one"
-    assert punctuation_diff.category == "fallback"
+    # Punctuation is preserved so "purple clouds?" is distinct from "purple clouds"
+    assert punctuation_diff.category == "intent_question"
     assert engine.state.turn_count == 3
     assert engine.state.score == 2
 

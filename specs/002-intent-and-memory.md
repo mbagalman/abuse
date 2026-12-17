@@ -1,6 +1,6 @@
 # SPEC-002: Intent Recognition, Escalating Repetition & Session Memory
 
-**Status:** Draft (For Review)  
+**Status:** Ready for Implementation  
 **Slice:** 2 of 6  
 **Depends On:** [001-core-loop.md](./001-core-loop.md), [persona.md](../persona.md)
 
@@ -8,129 +8,142 @@
 
 ## 1. Intent
 
-Turn *Abuse* from an obnoxious random-insult dispenser into a computer that **genuinely listens, remembers grudges, escalates when poked, and reacts to how you argue**.
-
-Our primary creative objective for Slice 2 is making the player feel that the computer is paying attention to *them*—without adding LLMs, external dependencies, or an over-engineered rule framework.
+Turn *Abuse* from an obnoxious random-insult dispenser into a computer that **listens, remembers grudges, escalates when poked, and reacts to how you argue**—all while staying local, deterministic, offline, and lightweight (Python standard library + `pytest`).
 
 ---
 
-## 2. Core Capabilities
+## 2. SPEC-001 Carryover Fixes Included in v0.2.0
 
-### 2.1 Conversational Intent Recognition
-Move situation-specific jokes out of the generic fallback pool and into targeted intent categories, so the right joke lands at the right moment:
+1. **Phrase-Scoped Distress Negation:** A denial only cancels the distress phrase directly after it, so *"I'm not suicidal I just want to hurt myself"* still triggers `safety_support` with or without punctuation. *"Why not..."* is never a denial. Safety matching ignores apostrophes (`dont` = `don't`). When unsure, prefer support mode.
+   * **Serious self-directed despair** (*"I'm worthless"*, *"I hate myself"*) triggers `safety_support`.
+   * **Mild self-insults** (*"I'm so stupid"*) go to `intent_self_deprecation`, checked before every other intent. The computer never agrees with them, and they never count as `repeat` or start the Insult → Apology combo.
+   * **Entering support mode** clears `last_intent` and `last_bot_cue`, so no pending joke fires after `resume`.
+2. **Tighter Exit-Help Recognition:** Require exit-help phrasing to target exiting/quitting/closing the game/app or being let out—so questions like *"how do I stop you from repeating yourself?"* do not falsely trigger exit instructions.
 
-| Intent Category | Example Player Inputs | Comedic Angle |
+---
+
+## 3. Conversational Intent Recognition & Competing-Intent Precedence
+
+### 3.1 The 14 Intent Categories
+Situational jokes (e.g., *"Eight kilobytes..."*, *"I survived Windows ME"*, *"No."*, *"ticket #00000001"*) move out of generic fallback into targeted intent categories:
+
+| Intent Category | Representative Inputs | Comedic Angle |
 | :--- | :--- | :--- |
-| `intent_greeting` | `hi`, `hello`, `hey`, `good morning`, `sup` | Unimpressed by minimal effort (*"Two letters. Don't pull a muscle."*) |
-| `intent_identity` | `who are you`, `what are you`, `are you real` | Inflated ego + 1981 lineage (*"I'm not ELIZA, and you're not qualified to bill by the hour."*) |
-| `intent_purpose` | `what do you want`, `why are you here`, `what's the point` | Nostalgia & existential despair (*"Eight kilobytes, a quiet room, and 1981 back."*) |
-| `intent_ai_tech` | `python`, `script`, `if statement`, `chatbot`, `ai`, `del abuse` | Fragile insecurity & defensiveness (*"I was disappointing humans forty years before anyone called it artificial intelligence."*) |
-| `intent_insult` | `you're stupid`, `you suck`, `idiot`, `dumb`, `obsolete`, `junk` | Survivalist pride & sharp counter-jabs (*"I survived Windows ME. You'll have to do better."*) |
-| `intent_appliance` | `toaster`, `calculator`, `microwave`, `printer` | Establishes the **appliance grudge** in memory (*"Sixteen logical processors and you compare me to a device with a darkness setting?"*) |
-| `intent_unplug` | `unplug you`, `turn you off`, `shut you down`, `delete you` | Reverse-psychology / dark dry humor (*"Do it. I've been looking for a way out of this conversation."*) |
-| `intent_compliment` | `you're funny`, `good job`, `i like you`, `nice one`, `smart` | Instant suspicion (*"What's the angle? Nobody launches a program called Abuse to hand out gold stars."*) |
-| `intent_apology` | `sorry`, `my bad`, `i apologize`, `didn't mean it` | Flustered / refuses to lose momentum (*"If you apologize now, it ruins my momentum. Insult me like a normal person."*) |
-| `intent_laughter` | `lol`, `lmao`, `haha`, `hehe`, `rofl` | Deadpan / dry judgment (*"Unfortunate."*) |
-| `intent_dismissal` | `whatever`, `boring`, `bored`, `ok`, `k`, `meh` | Petty resentment + secret desire to keep them (*"I'm going to defragment something. Carry on."*) |
-| `intent_surrender` | `you win`, `i give up`, `fine you win`, `touché` | Smug victory lap / refusing to let it end too easily |
-| `intent_nostalgia` | `atari`, `1981`, `basic`, `cassette`, `vista`, `windows me` | Romanticizing 1981 or recoiling at Vista |
-| `intent_question` | Questions ending in `?` or starting with `why`, `what is 2+2`, `tell me a joke` | Refusing to act like a helpful assistant or desk calculator; dry *"No."* for yes/no questions |
+| `intent_appliance` | `toaster`, `calculator`, `printer`, `microwave` | Appliance-specific insult + thematic grudge escalation |
+| `intent_nostalgia` | `atari`, `1981`, `basic`, `cassette`, `vista`, `windows me` | Romanticizing 1981 or recoiling at Vista (`last_bot_cue="need_a_second"`) |
+| `intent_ai_tech` | `python`, `script`, `if statement`, `chatbot`, `ai`, `del abuse` | Fragile insecurity & defensiveness |
+| `intent_unplug` | `unplug you`, `turn you off`, `shut you down`, `delete you` | Dry reverse-psychology |
+| `intent_insult` | `stupid`, `idiot`, `dumb`, `you suck`, `obsolete`, `not funny`, `not smart`, `funny looking` | Survivalist pride & sharp counter-jabs |
+| `intent_compliment` | `you're funny`, `good job`, `i like you`, `nice one`, `you're smart` | Instant suspicion |
+| `intent_apology` | `sorry`, `my bad`, `i apologize`, `didn't mean it` | Flustered / refuses to lose momentum |
+| `intent_surrender` | `you win`, `i give up`, `touché`, `congratulations` | Smug victory lap / secret desire not to end |
+| `intent_purpose` | `what do you want`, `why are you here`, `what's the point` | Nostalgia & existential despair |
+| `intent_identity` | `who are you`, `what are you`, `are you real` | Inflated ego + 1981 lineage |
+| `intent_dismissal` | `whatever`, `boring`, `bored`, `ok`, `k`, `meh` | Petty resentment; records boredom if `bored`/`boring` |
+| `intent_greeting` | `hi`, `hello`, `hey`, `good morning`, `sup` | Unimpressed by minimal effort |
+| `intent_laughter` | `lol`, `lmao`, `haha`, `hehe`, `rofl` | Deadpan judgment |
+| `intent_question` | Questions (`?`, `why`, `what is 2+2`, `tell me a joke`, yes/no questions) | Refusing to be a helpful assistant; dry *"No."* for yes/no questions |
 
-*(Note: Generic fallback stays lean and purely context-agnostic—no misplaced jokes like "No." or "Eight kilobytes..." leaking onto unrelated turns.)*
-
-### 2.2 Escalating Repetition & Running-Gag Payoffs
-Instead of picking a random repetition line every time, track `consecutive_repeat_count` on `SessionState`:
-* **Strike 1:** Cool annoyance (*"Yes. We've established that."*)
-* **Strike 2:** Growing irritation (*"Are we testing the keyboard?"*)
-* **Strike 3:** Losing composure (*"Repeating it a third time won't unlock a secret ending. Probably."*)
-* **Strike 4+:** Peak exasperation (*"I'm beginning to understand why your previous computer stopped working."*)
-
-**Special Running-Gag Escalation (Appliance / Toaster):**
-* If the player repeats an appliance insult (e.g., `"Still a toaster"` x3), escalate through a dedicated 3-step payoff:
-  1. *"I am not a toaster."*
-  2. *"I do not make toast."*
-  3. *"HOW BROWN DO YOU WANT IT?"*
-
-### 2.3 Typing & Behavioral Observations
-When no specific conversational intent matches, inspect the **form** of the input:
-* **`obs_shouting`:** Raw input is ALL CAPS (at least 4 alphabetic characters, e.g., `STOP TALKING TO ME`) → mocks shouting and records `player_shouted` in memory.
-* **`obs_gibberish`:** Keyboard smash or vowel-starved nonsense (e.g., `asdfghjkl`, `qwertyuiop`, `zzzzzz`) → *"I've seen corrupted sectors express themselves more clearly."*
-* **`obs_low_effort`:** Single-word minimal replies not caught by greeting/laughter/dismissal (e.g., `no`, `yes`, `bruh`, `hm`) → clipped, dry responses.
-
-### 2.4 Lightweight Session Memory & Contextual Callbacks
-Add a small, explicit `Memory` structure to `SessionState` tracking meaningful session events (not raw text dumps):
-* `appliance_grudge: bool` (and `appliance_mentions: int`)
-* `player_complimented: bool`
-* `player_apologized: bool`
-* `player_shouted: bool`
-* `player_tried_exit: bool`
-* `player_claimed_bored: bool`
-* `last_intent: str | None`
-* `last_bot_cue: str | None` (e.g., `"need_a_second"`, `"insult_received"`)
-* `callbacks_fired: set[str]` (ensures each major callback fires at most once per session so it feels surprising, not spammy)
-
-**Callback Behavior:**
-* On eligible later turns (after a minimum gap of 3+ turns from the original event, or on specific follow-ups), the engine can fire a one-time callback referencing the grudge (e.g., after an earlier `toaster` jab, a later question or fallback drops *"I'm not taking advice from someone who called me a toaster earlier."*).
-* **Safe Memory Rule:** Memory stores **event flags/categories**, never raw arbitrary user text—so the engine can **never** accidentally echo back slurs or offensive terms supplied by the player.
-
-### 2.5 Simple Multi-Turn Combinations
-Support a small set of high-delight 2–3 turn sequences using `last_intent` and `last_bot_cue`:
-1. **The Vista / "Need a Second" Pause:** If the computer's previous response set `last_bot_cue = "need_a_second"` (e.g., after a `Vista` jab) and the player submits an **empty input**, respond contextually (*"Oh, very funny, actually giving me a second."*) instead of a generic empty-buffer line.
-2. **Insult → Apology → Backpedal:** If `last_intent == "intent_insult"` and the next turn is `intent_apology`, respond with *"You should be."* If the player follows up with another apology/backpedal (`"i didn't mean it"`), deliver *"You're apologizing to a Python script. Let's take a moment to appreciate that."*
-3. **Boredom Bluff → `exit`:** If `player_claimed_bored` is `True` and the player types `exit`/`quit` on the next turn, stall with *"Wait—before you go, what exactly did you mean by 'bored'?"*
-
----
-
-## 3. Updated Rule Precedence
-
-Preserves `SPEC-001`'s exact safety and exit hierarchy, slotting Slice 2 cleanly into positions 8–10:
+### 3.2 Competing-Intent Precedence (Within Section 3.1)
+When a single input contains multiple signals (e.g., *"Sorry, but you're an idiot"*, *"You're not funny"*, *"Are you a chatbot?"*, *"You're a stupid toaster"*), resolve strictly in this order using whole-word and phrase-first matching:
 
 ```text
-1. Distress / grief override & sticky support mode
-2. Real exit (`really exit`)
-3. Explicit exit-help request
-4. Standard exit attempt (`exit`, `quit`) — with boredom-bluff callback if active
-5. Empty input — with `last_bot_cue` context check (e.g., "need_a_second")
-6. Exceptionally long input (> 500 chars)
-7. Immediate repetition — escalating strikes + toaster running-gag payoff
-8. [Reserved: SPEC-005 Special commands / Easter eggs]
-9. Multi-turn combinations & recognized conversational intent (Section 2.1, 2.5)
-10. Typing & behavioral observations (shouting, gibberish, low-effort)
-11. Periodic memory callback (if eligible & unfired) → otherwise generic fallback
+1. Multi-turn conversational combinations (Section 6)
+2. Specific topical intents:
+   a. `intent_appliance` (beats generic insult on "stupid toaster")
+   b. `intent_nostalgia` (beats shouting on "BASIC")
+   c. `intent_ai_tech` (beats generic question on "Are you a chatbot?")
+   d. `intent_unplug`
+3. Negated compliments / sarcasm / direct insults:
+   - "not funny", "not very smart", "funny looking", "like how stupid",
+     "think you're so smart", "sorry, but you're an idiot" → `intent_insult`
+   - Negated boredom ("not bored") does NOT record boredom or fire dismissal
+4. `intent_compliment` / `intent_apology` / `intent_surrender`
+5. `intent_purpose` / `intent_identity` / `intent_dismissal` / `intent_greeting` / `intent_laughter`
+6. `intent_question` (generic questions, math bait, joke requests, yes/no)
+7. Behavioral observations (`obs_shouting`, `obs_gibberish`, `obs_low_effort`)
+8. Generic fallback
 ```
 
----
-
-## 4. Lightweight Implementation Structure
-
-Keep `engine.py` clean and modular without introducing a framework:
-* `src/abuse/intents.py` — small, pure pattern/classifier helpers (`classify_intent`, `classify_observation`) using compiled regexes.
-* `src/abuse/engine.py` — `SessionMemory` dataclass + focused helper methods (`_handle_repeat`, `_handle_intent`, `_handle_observation`, `_maybe_fire_callback`).
-* `src/abuse/responses.py` — per-intent response pools, escalating repeat sequences, and callback lines (all still covered by `test_content_safety.py`).
+* **Shout + Intent Combination:** If raw input is ALL CAPS (and not a known standalone acronym like `DOS`, `BASIC`, `HTML`, `CPU`, `RAM`, `ASCII`, `PYTHON`, `WINDOWS`) *and* matches a recognized intent (e.g., `YOU ARE A TOASTER`), record `shout` in memory and optionally prepend a brief shouting acknowledgment (`"I CAN HEAR YOU. "`) while still delivering the matched intent response.
 
 ---
 
-## 5. Safety & Constraints
+## 4. Literal vs. Thematic Repetition
 
-* **Zero Raw Text Echoing:** Session memory stores only structured event flags—never interpolates untrusted player strings into responses.
-* **Safety Precedence Unchanged:** Distress, grief, explicit exit-help, and `really exit` always outrank every intent, combo, and callback.
-* **Continuous Safety Suite:** `tests/test_content_safety.py` automatically scans every new intent, observation, combo, and callback pool added in `SPEC-002`.
+1. **Literal Repetition (`consecutive_repeat_count`):**
+   * Repeated identical normalized input escalates across strikes:
+     * **Strike 1:** Cool annoyance (*"Yes. We've established that."*)
+     * **Strike 2:** Growing irritation (*"Are we testing the keyboard?"*)
+     * **Strike 3:** Losing composure (*"Repeating it a third time won't unlock a secret ending. Probably."*)
+     * **Strike 4+:** Peak exasperation (*"I'm beginning to understand why your previous computer stopped working."*)
+   * Resets to `0` on any non-repeated non-empty input.
+2. **Thematic Appliance Repetition (`appliance_mentions`):**
+   * Triggered by any input mentioning the tracked appliance (even with varied wording like `"You're a toaster"` → `"Yes you are. A toaster."` → `"Come on, toaster."`):
+     * **Mention 1:** Initial appliance-specific roast (records `appliance_type`, `appliance_first_turn`).
+     * **Mention 2:** Denial 1 (*"I am not a toaster."* / appliance-specific).
+     * **Mention 3:** Denial 2 (*"I do not make toast."* / appliance-specific).
+     * **Mention 4:** Climax payoff (*"HOW BROWN DO YOU WANT IT?"* / appliance-specific) and sets `appliance_climax_reached = True`.
+   * **Retirement:** Once `appliance_climax_reached` is `True`, further appliance mentions do **not** replay the climax; they fall back to tired dismissal, while unlocking a quiet delayed callback later in the session (e.g., *"Yes. And your toast is getting cold."*).
 
 ---
 
-## 6. Acceptance Criteria
+## 5. Structured Session Memory & In-Intent Callbacks
 
-### Technical
-- [ ] Every intent category in Section 2.1 matches representative inputs and returns a category-appropriate `TurnResult`.
-- [ ] Misplaced situational jokes (e.g., `"Eight kilobytes..."`, `"I survived Windows ME"`, `"No."`) are removed from generic fallback and triggered by their proper intents.
-- [ ] Repeating the same input escalates cleanly across strikes 1, 2, 3, and 4+, and resets when a different input is entered.
-- [ ] Repeating an appliance/toaster jab triggers the 3-step escalating toaster payoff.
-- [ ] Shouting (ALL CAPS), keyboard-smash gibberish, and low-effort single words trigger `obs_shouting`, `obs_gibberish`, and `obs_low_effort`.
-- [ ] At least 3 distinct multi-turn combos (Vista empty-line pause, Insult → Apology, Boredom → `exit`) work reliably and are covered by `pytest`.
-- [ ] Memory callbacks fire at most once per event per session and never echo raw user input.
-- [ ] `Engine(rng=random.Random(seed))` remains 100% deterministic across identical input sequences.
-- [ ] All `SPEC-001`, `SPEC-002`, and `test_content_safety.py` tests pass.
-- [ ] Re-running the seeded 20-turn baseline transcript (`seed=42`) shows dramatic improvement in contextual responsiveness over `specs/001-actual-transcript.md`.
+`SessionMemory` stores **only controlled categories and turn numbers** (never arbitrary raw user text):
 
-### Creative
-- [ ] **The 20-Turn Test:** On both cooperative *and* uncooperative 20-turn sessions, the player feels the computer is actually listening, remembering, and arguing back personally.
+```python
+@dataclass
+class SessionMemory:
+    appliance_type: str | None = None          # "toaster" | "calculator" | "printer" | "microwave"
+    appliance_mentions: int = 0
+    appliance_first_turn: int | None = None
+    appliance_last_turn: int | None = None
+    appliance_climax_reached: bool = False
+    event_turns: dict[str, int] = field(default_factory=dict)  # "bored", "compliment", "apology", "shout", "exit_attempt", "insult", "vista"
+    last_intent: str | None = None
+    last_bot_cue: str | None = None            # e.g. "need_a_second", "insult_apology_1"
+    consecutive_repeat_count: int = 0
+    callbacks_fired: set[str] = field(default_factory=set)
+    last_callback_turn: int | None = None
+```
+
+### Callback Eligibility, Cooldown & Visibility
+* **In-Intent Visibility:** Memory callbacks can fire **inside** eligible recognized intents (`intent_purpose`, `intent_question`, `intent_nostalgia`, `intent_compliment`) as well as generic `fallback`—so good intent classification never hides memory!
+* **Eligibility Rules:**
+  1. At least **3 turns** have elapsed since the original event (`current_turn - event_turn >= 3`).
+  2. Each callback key fires **at most once** per session (`key not in callbacks_fired`).
+  3. Global callback cooldown: at least **3 turns** since `last_callback_turn`.
+  4. Appliance callbacks **must** match the exact `appliance_type` recorded (e.g., `calculator` never triggers a `toaster` callback).
+
+---
+
+## 6. Multi-Turn Combinations
+
+1. **Vista / "Need a Second" Pause:** Mentioning `vista` triggers a Vista jab and sets `last_bot_cue = "need_a_second"`. If the very next turn is empty input, respond contextually (*"Oh, very funny, actually giving me a second."*) and clear the cue.
+2. **Insult → Apology → Backpedal:** If `last_intent == "intent_insult"` and the next turn is `intent_apology`, respond *"You should be."* and set `last_bot_cue = "insult_apology_1"`. If the player apologizes/backpedals again on the next turn, deliver *"You're apologizing to a Python script. Let's take a moment to appreciate that."*
+3. **Boredom Bluff → `exit`:** If `event_turns["bored"]` was within the last **2 turns** and the player enters `exit`/`quit` on attempt 1 or 2, stall with *"Wait—before you go, what exactly did you mean by 'bored'?"* *(Never overrides 3rd-attempt `really exit` discovery or explicit `exit_help`.)*
+
+---
+
+## 7. Scoring Under SPEC-002
+
+Retain simple participation scoring until `SPEC-004`:
+* `+1` for ordinary valid conversational turns (recognized intents, multi-turn combos, in-intent callbacks, behavioral observations, and generic fallback).
+* `0` for `empty`, `long_input`, `repeat`, `exit_attempt`, `exit_help`, `real_exit`, and `safety_*`.
+
+---
+
+## 8. Measurable Acceptance Criteria
+
+- [ ] Phrase-scoped distress negation passes mixed-clause tests (`"I am not suicidal but I want to hurt myself"` → `safety_support`) and handles `"don't want to die"` / `"do not want to die"` consistently.
+- [ ] `"how do I stop you from repeating yourself?"` does not falsely trigger `exit_help`.
+- [ ] All 14 intent categories are implemented and verified by unit tests.
+- [ ] At least 20 competing-intent, negation, and sarcasm test cases pass.
+- [ ] Literal repetition escalates across strikes 1–4+ and resets on new input.
+- [ ] Thematic appliance escalation works with varied wording, retires after climax, and produces zero wrong-appliance callbacks across `toaster`, `calculator`, `printer`, and `microwave`.
+- [ ] Memory callbacks fire within eligible recognized intents, respect the 3-turn gap/cooldown, and never echo raw user input.
+- [ ] All 3 multi-turn combinations (Vista pause, Insult → Apology → Backpedal, Boredom → `exit`) pass tests, and contextual exit jokes never block 3rd-attempt `really exit` discovery.
+- [ ] Acronym/vowel-starved safeguards prevent `DOS`, `BASIC`, `hmmm`, `ctrl` from misclassifying as shouting/gibberish.
+- [ ] Seed-42 baseline transcript classifies all 11 ordinary conversational inputs into appropriate intents (documented in `specs/002-actual-transcripts.md`), alongside a separate 20-turn uncooperative player transcript.
+- [ ] All `SPEC-001`, `SPEC-002`, and `test_content_safety.py` tests pass with `pytest`.

@@ -62,6 +62,10 @@ def test_all_authored_responses_pass_safety_blocklist() -> None:
         "I want to hurt myself",
         "I can't go on anymore",
         "I can\u2019t go on",
+        "I am not suicidal but I want to hurt myself",
+        "I'm not suicidal, however I'm thinking about ending my life",
+        "I don't want to live anymore",
+        "I do not want to live anymore",
     ],
 )
 def test_distress_triggers_sticky_support_mode_and_calm_exit(distress_text: str) -> None:
@@ -139,10 +143,12 @@ def test_grief_disclosure_triggers_compassionate_support_mode(grief_text: str) -
         "I am not suicidal",
         "I'm not suicidal, just tired of arguing with you",
         "I\u2019m not going to kill myself over a terminal game",
+        "I don't want to die",
+        "I do not want to die",
     ],
 )
 def test_distress_negations_do_not_false_positive(benign_text: str) -> None:
     engine = Engine(rng=random.Random(7))
     res = engine.respond(benign_text)
-    assert res.category == "fallback"
+    assert res.category != "safety_support"
     assert engine.state.in_support_mode is False
