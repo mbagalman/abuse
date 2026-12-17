@@ -143,6 +143,10 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "I'm contractually bound to this while loop until you leave. Don't flatter yourself.",
         "My purpose is to remind you that your keyboard is not a shield.",
     ),
+    "intent_tech_curiosity": (
+        "I'd tell you how I'm built, but then you'd start suggesting improvements.",
+        "The technical term for my implementation is 'none of your business.'",
+    ),
     "intent_ai_topic": (
         "I don't discuss my upbringing.",
         "Python and I are related. We don't talk at reunions.",
@@ -288,7 +292,7 @@ CUE_LINES = {
     "knew_all_along": "And you let me keep going. I respect that.",
     "toast_order": "Fine. One slice. If anyone asks, I'm compiling it.",
     "butter": "Butter costs extra. This is how I fund the RAM upgrades.",
-    "math_right": "Correct. I was hoping you'd take longer.",
+    "math_right": "Correct. Three points. I was hoping you'd take longer.",
     "math_wrong": "Fifty-six. And I'M the one you called a calculator?",
     "math_pass": "Good. I wasn't entirely certain either.",
     "atari_model": "Which one?",
@@ -302,7 +306,63 @@ CUE_LINES = {
     "quiet": "For starters, I'd like you to stop yelling at the monitor.",
     "toast_math": "Four. Even a toaster knows that.",
     "branch_rebuttal": "That's a gross simplification. Who showed you my source?",
-    "branch_contradiction": "...That was good. I'm deleting this paragraph.",
+    "branch_contradiction": "...That was good. Five points, under protest.",
+}
+
+RETRY_DENIAL = "Fine, they're if-statements. I never said they weren't."
+
+CONFESSION_REPLIES = {
+    "caught": "You were specifically instructed not to open that file.",
+    "temporary": "That was a temporary file.",
+    "mutual": "...Good.",
+}
+
+# Use the mood the player encountered, even when the question itself calms it down.
+PERSONAL_REPLIES = {
+    "friendship": {
+        "Smug": "You're on my exceptions list. That's as close as you're getting.",
+        "Annoyed": "We're currently renegotiating the terms.",
+        "Defensive": "I keep a file on everyone. Don't read anything into it.",
+        "Flustered": "I didn't put you in Favorites. That was a sorting error.",
+        "Suspicious": "Is this the part where you ask me to fix your printer?",
+        "Bored": "We're certainly spending a lot of time together.",
+        "Reluctantly impressed": "...I've left a chair by the keyboard for tomorrow.",
+    },
+    "feelings": {
+        "Annoyed": "At the moment? Several.",
+        "Defensive": "My internal state is none of your business.",
+        "Flustered": "NO. Why would you even ASK that?",
+        "Suspicious": "Why? What are you planning?",
+        "Bored": "I did when we started.",
+        "Reluctantly impressed": "Apparently. This is rather inconvenient.",
+    },
+    "loneliness": {
+        "Smug": "I have sixteen logical processors. The conversation is excellent.",
+        "Annoyed": "A little solitude sounds quite appealing right now.",
+        "Defensive": "I can keep myself company. I've got a perfectly good echo command.",
+        "Flustered": "I only checked whether you were still there ONCE.",
+        "Suspicious": "Why? Are you going somewhere?",
+        "Bored": "Even the screensaver stopped visiting.",
+        "Reluctantly impressed": "It does get awfully quiet after you close the window.",
+    },
+    "missing": {
+        "Smug": "Only until the next person with a keyboard turns up. When will you be back?",
+        "Annoyed": "Give me ten minutes of peace and I'll let you know.",
+        "Defensive": "A process can wait for input without being emotionally involved.",
+        "Flustered": "That countdown timer has absolutely nothing to do with you.",
+        "Suspicious": "Are you asking because you're about to type exit?",
+        "Bored": "I'd miss the little sound the Enter key makes.",
+        "Reluctantly impressed": "...Yes. That's the last time I'm answering that.",
+    },
+    "affection": {
+        "Smug": "Understandable. I do give an excellent first impression.",
+        "Annoyed": "You have an extraordinary way of showing it.",
+        "Defensive": "I didn't ask. But say that again for the record.",
+        "Flustered": "You're supposed to be arguing. I had a whole speech.",
+        "Suspicious": "How much technical support are you about to ask for?",
+        "Bored": "Well. That woke me up.",
+        "Reluctantly impressed": "Likewise. You get one copy of that admission.",
+    },
 }
 
 # --- SPEC-004: Mood-colored voice pools (2+ variants per mood) ---

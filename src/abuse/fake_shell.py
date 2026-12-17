@@ -402,6 +402,8 @@ def execute(
     raw_text: str,
     cwd: tuple[str, ...],
     records: set[str],
+    *,
+    read_events: set[str] | None = None,
 ) -> tuple[str, tuple[str, ...]]:
     """Execute a plain-text simulated PowerShell command without touching the host.
 
@@ -442,6 +444,9 @@ def execute(
         if _walk(start, parts) is not None:
             return FAKE_SHELL_TYPE_IS_DIR, cwd
         item = _file_at(start, parts, records)
+        # Store only the successful read event, never the player's path.
+        if item and read_events is not None and item[0] == _SESSION_FILES["mood_impressed"][0]:
+            read_events.add("confession")
         return (item[1] if item else FAKE_SHELL_TYPE_NOT_FOUND), cwd
 
     if cmd in _REMOVE_COMMANDS:

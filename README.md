@@ -22,7 +22,7 @@ To run it without installing, set `PYTHONPATH` to `src` and run `python -m abuse
 
 ## Keep score
 
-When you leave, the game tells you how many **buttons you pushed**: how many different ways you got a reaction. Repeating yourself earns nothing. Catching the computer in a contradiction earns the most.
+Type `really exit` to see how many **buttons you pushed**, how many bonuses you earned and how often the computer lost its composure. Fresh topics earn a point. Catching the computer in a contradiction earns five. If you miss the punchline, you can try again. Each bonus pays out once.
 
 ## Leave
 
@@ -47,6 +47,8 @@ ruff check src tests
 | [persona.md](./persona.md) | Who the computer is and how it talks |
 | [development-plan.md](./development-plan.md) | Roadmap and content rules |
 | [specs/](./specs) | One spec per feature, plus sample playthroughs |
-| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `responses.py` (jokes), `fake_shell.py` (the false exit) |
+| [v0.4.1 playthrough](./specs/004-v0.4.1-playthrough.md) | A tested 20-turn conversation with spoilers |
+| [SPEC-005 draft](./specs/005-discoveries-and-endings.md) | Proposed secrets, achievements and endings |
+| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `moods.py` (temperament), `scoring.py` (awards), `responses.py` (jokes), `fake_shell.py` (the false exit) |
 
 If the game mocks something it shouldn't have, add the phrase to `tests/test_safety_phrasings.py` first, then fix the pattern.

@@ -39,6 +39,7 @@ _SETUPS: tuple[tuple[str, ...], ...] = (
 _REMARKS = (
     "you're an idiot", "YOU'RE AN IDIOT", "you win", "purple clouds", "banana bread", "nice one", "sorry", "hi",
     "good morning", "who are you", "do you have feelings", "what do you want", "you're a python script",
+    "are we friends?", "are you lonely?", "would you miss me?", "i like you", "you're a chatbot",
     "are you a chatbot", "i love python", "unplug you", "whatever", "bye", "lol", "i had an atari", "atari",
     "windows vista", "why", "are you there", "3+5", "2+2", "tell me a joke", "i'm so stupid", "my printer broke",
     "", "no", "7", "asdfgh", "SHOUTING ABOUT CLOUDS", "x" * 501, "exit", "help", "i feel hopeless", "my dad died",
@@ -61,6 +62,7 @@ _SCRIPTS: tuple[tuple[str, ...], ...] = (
     ("you're stupid", "sorry", "my bad"),
     tuple(f"cloud number {n}" for n in range(24)),
     ("you're a script", "that's an if statement", "you just admitted it"),
+    ("you're a script", "that's an if statement", "pass", "you're a script", "it's the same thing"),
     ("exit", "you're not powershell", "the font"),
     ("exit", "you're not powershell", "right away"),
     ("banana", *["banana"] * 9),
@@ -81,6 +83,8 @@ _SCRIPTS: tuple[tuple[str, ...], ...] = (
     ("you're a script", "exit", "type defamation_complaint.txt", "type formal_complaint.txt"),
     ("bored", "exit", "exit", "type escape_attempts.log"),
     ("you're a script", "that's an if statement", "you just admitted it", "exit", "type do_not_open.txt"),
+    *(("nice one", "i mean it", "exit", "cat do_not_open.txt", line)
+      for line in ("you like me", "that was sweet", "I'd argue with you again too")),
     ("", "", "", "exit", "type idle_report.txt"),
 )
 
@@ -169,7 +173,7 @@ def test_it_stays_flustered_until_the_player_eases_off() -> None:
     "text",
     [
         "you're a python script", "You are just a script.", "you're just a bunch of if-statements", "you're just code",
-        "aren't you written in python?", "python script",
+        "you're nothing but a Python script", "python script",
     ],
 )  # fmt: skip
 def test_calling_it_a_script_always_opens_the_contradiction(text: str) -> None:

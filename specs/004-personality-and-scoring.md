@@ -1,6 +1,6 @@
 # SPEC-004 — Getting under its skin
 
-**Implemented · v0.4.0 · Slice 4 of 6**
+**Implemented · v0.4.1 · Slice 4 of 6**
 
 Human playtesting is still pending. See the [character guide](../persona.md), [conversation rules](./002-intent-and-memory.md) and [false exit](./003-fake-powershell.md).
 
@@ -28,12 +28,12 @@ The following are authored targets. Each point award is the entire value of that
 | --- | --- | --- | ---: |
 | You're a Python script. | I don't use if-statements. I use sophisticated conditional branching. | Defensive | 1 |
 | That's an if-statement. | That's a gross simplification. Who showed you my source? | Flustered | 3 |
-| You just admitted it. | …That was good. I'm deleting this paragraph. | Reluctantly impressed | 5 |
+| You just admitted it. | …That was good. Five points, under protest. | Reluctantly impressed | 5 |
 | You win. | You're giving me the win? Honestly, you earned a draw. | Smug | 1 |
 
 The session summary after `really exit` is **4 turns, 10 buttons pushed**. The first response opens a one-turn challenge. The second opens a one-turn opportunity to call out the contradiction. A different line about Python must not silently open the challenge.
 
-Being called a script always gets the conditional branching line, so every player has a chance at this joke. If they miss it, it returns on every other script remark until they take the bait.
+The first direct script accusation opens the joke. If the player misses the correction, it returns on every other qualifying jab. If they make the correction but miss the final contradiction, the next qualifying jab reopens it. The second correction gets a different denial and earns zero. The five-point payoff is still available. Once earned, it retires the challenge.
 
 | Player | Possible response | Mood for this reply | Points |
 | --- | --- | --- | ---: |
@@ -55,7 +55,7 @@ Keep a session-local mood, a count of consecutive low-effort turns, the previous
 
 ### Mood transitions
 
-Apply the **first** matching rule. Start Smug. A provocation is a direct insult, an AI or script remark aimed at the computer, an appliance jab or a successful rebuttal. Talking about code ("I love Python") is not a provocation. A low-effort turn is a literal repeat, blank, gibberish or low-effort observation. An unrelated turn breaks both streaks. A recognized toaster or calculator sequence counts as a provocation while it is escalating.
+Apply the **first** matching rule. Start Smug. A provocation is a direct insult, a belittling AI or script remark, an appliance jab or a successful rebuttal. Technical curiosity (“Are you running Python?”) and denials (“You're not a script”) carry no grievance and open no challenge. A low-effort turn is a literal repeat, blank, gibberish or low-effort observation. An unrelated turn breaks both streaks. A recognized toaster or calculator sequence counts as a provocation while it is escalating.
 
 | Event | Mood for the response |
 | --- | --- |
@@ -79,6 +79,7 @@ The mood moves on before the reply is chosen, so short-lived moods have to carry
 - An insult is answered in the mood it interrupts if that was Smug, Suspicious, Bored or Reluctantly impressed ("Ah, back to hostility").
 - A fallback or surrender right after Bored or Reluctantly impressed still uses that voice, then the mood is Smug.
 - While Bored, blanks, noise and one-word answers draw from their own pool.
+- Questions about friendship, feelings, loneliness and being missed, plus expressions of affection, draw on the mood the player just heard. A sincere follow-up such as “I really mean it” works after any skeptical compliment reply. An answer specific to a question still needs that question.
 
 A test plays scripted sessions and fails if any authored line can never appear.
 
@@ -100,7 +101,9 @@ Read the table from the top. Awards do not stack. A spent special event is worth
 
 A bonus consumes the relevant special key and the ordinary topic for that turn. Keep the existing immediate-follow-up rule. Saying “56” out of context earns nothing. Punctuation changes and alternating two insults cannot renew a spent key. Plain repetition of an appliance even on the fourth mention scores zero. The independently recognized answer on the next turn remains eligible.
 
-For the branching example, accept a direct correction such as “that's an if statement” or “that's still an if-statement” only after the conditional-branch line. Only the ensuing denial opens the contradiction payoff, accepting “you just admitted it” or “you contradicted yourself”. Unrelated input expires the setup. Do the same for sincere answers to a question about the player's motives.
+Accept a direct correction such as “you just described an if-statement” or “aren't those just if statements?” only after the conditional-branch line. Only the ensuing denial opens the contradiction payoff, accepting “you just admitted it” or “you contradicted yourself”. Defending the computer (“I don't think you contradicted yourself”) earns no payoff. Unrelated input expires the setup.
+
+On a normal real exit, report turns, buttons pushed, distinct bonuses earned and “Times I lost my composure”. Count each transition into Flustered once, even when it lasts several turns. The first example above earns two bonuses and one loss of composure. Keep support exits free of scores and jokes.
 
 ## 5. Fake shell
 
@@ -114,7 +117,9 @@ At shell entry, derive at most one additional fictional file from the current mo
 | Bored | `idle_report.txt` | “Nothing to report. I checked twice, to pass the time.” |
 | Other | No extra file | |
 
-Reading a file awards nothing. File contents never contain player text or change the host machine. Keep the existing one-visit rule. Hidden achievements, alternate endings and presentation effects remain future work.
+Reading a file awards nothing. Successfully reading `do_not_open.txt` sets a single flag. The next matching reaction at either prompt consumes it. “You like me!” gets a protest, while “I'd argue with you again too” gets “…Good.” This exchange earns one ordinary topic point. Listing, failing to read or trying to delete the file sets no flag. Support clears the flag. File contents never contain player text or change the host machine. Keep the existing one-visit rule.
+
+Hidden achievements and alternate endings are proposed in [SPEC-005](./005-discoveries-and-endings.md).
 
 ## 6. Acceptance criteria
 
@@ -127,4 +132,4 @@ Reading a file awards nothing. File contents never contain player text or change
 - [x] Repeat identical seeded input sequences and compare outputs and state. Keep historical transcripts and publish fresh scored examples for v0.4.0. Update old participation-score assertions explicitly.
 - [ ] Play twenty turns each as a cooperative and an uncooperative player. Ask when they first noticed a mood change, what caused it and whether they wanted another turn. Record awkward lines and accidental rewards before marking the slice complete.
 
-The [v0.4.0 playthrough](./004-v0.4.0-playthrough.md) is checked by a test.
+The [v0.4.0 playthrough](./004-v0.4.0-playthrough.md) is historical. A replay test checks the [v0.4.1 playthrough](./004-v0.4.1-playthrough.md), including an interrupted challenge, a retry and the final tally.

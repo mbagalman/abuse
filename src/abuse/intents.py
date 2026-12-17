@@ -157,16 +157,37 @@ _NOSTALGIA_RE = re.compile(
 _AI_TECH_RE = re.compile(
     r"\b(python|script|if[\s-]?statements?|chatbot|chat\s+bot|artificial\s+intelligence|"
     r"ai|llm|gpt|del\s+abuse|import\s+abuse|source\s+code|algorithm)\b"
-    r"|\bjust\s+(?:some\s+|a\s+(?:(?:bunch|pile)\s+of\s+|computer\s+)?)?(?:code|software|program)\b"
+    r"|\b(?:just|nothing but|nothing more than)\s+(?:some\s+|a\s+(?:(?:bunch|pile)\s+of\s+|computer\s+)?)?(?:code|software|program)\b"
 )
-# Aimed at the computer ("you're a script"), as opposed to talking about code ("i love python").
-_AT_THE_COMPUTER_RE = re.compile(
-    r"\b(?:you(?:'re|re|\s+are)|ur|are(?:n't)?\s+you|call(?:ed|ing)?\s+you)\b"
-    r"(?!\s+(?:using|familiar|good|into|learning|writing|interested|a\s+fan)\b)"
-    r"|\byour\s+(?:source|code|script|algorithm)|\bthan\s+you\b|\b(?:del|import)\s+abuse\b"
-    r"|^(?:(?:just|a|an|some|stupid|dumb)\s+)*(?:python\s+script|script|chat\s?bot|ai|if[\s-]?statements?)[.!]*$"
+# Match a direct comparison in its own clause. Merely mentioning "you"
+# and "Python" together (e.g. "are you teaching Python?") isn't a jab.
+_CODE_JAB = re.compile(
+    r"(?:(?:you(?:'re|re| are)|ur) |are(?:n'?t)? you (?:really )?just )?"
+    r"(?:(?:really|literally|just|merely|only|nothing but|nothing more than|a|an|some|"
+    r"stupid|dumb|glorified|little|simple|bunch of|pile of|series of|collection of) )*"
+    r"(?:python (?:script|program|code)|script|computer program|if[ -]?statements?|algorithm|code|software|program)"
+    r"(?: (?:with an attitude|in a trench coat))?(?:,? (?:right|you know|aren't you))?"
 )
-_MADE_OF_CODE_RE = re.compile(r"\b(?:python|script|if[\s-]?statements?|algorithm|code|software|program)\b")
+_BOT_JAB = re.compile(
+    r"(?:(?:you(?:'re|re| are)|ur) )?(?:(?:just|a|an|stupid|dumb) )*(?:chat ?bot|ai|llm|gpt)"
+    r"|(?:import|del) abuse"
+)
+_TECH_QUESTION = re.compile(r"^(?:are|aren'?t|do|did|can|were|how|what|why|who|which|is|does|was)\b")
+_REBUTTAL = re.compile(
+    r"(?:(?:that'?s|that is|it'?s|it is|conditional branching is|you (?:just )?described|"
+    r"aren'?t (?:those|they)|isn'?t that|those are|that sounds like|you just defined) "
+    r"(?:(?:still|just|literally|basically|an?|the|only) )*if[ -]?statements?"
+    r"|(?:that'?s|that is) (?:literally |exactly )?what an if[ -]?statement is"
+    r"|(?:it'?s |that'?s |it is |that is )?(?:still |just )*the same thing)"
+    r"(?:,? (?:though|right|isn'?t it))?"
+)
+_CONTRADICTION = re.compile(
+    r"(?:you(?:'ve| have)? (?:just )?(?:admitted (?:it|that)|contradicted yourself|proved my point)"
+    r"|that(?:'s| is) (?:a contradiction|what i said)|you(?:'re| are) contradicting yourself"
+    r"|caught you|you said it yourself)"
+    r"(?:,? (?:though|right|didn'?t you))?"
+)
+
 _UNPLUG_RE = re.compile(
     r"\b(unplug|turn\s+you\s+off|shut\s+you\s+down|power\s+you\s+off|pull\s+the\s+plug|"
     r"delete\s+you|uninstall\s+you)\b"
@@ -330,6 +351,11 @@ def denies_boredom(normalized: str) -> bool:
     return bool(_NEGATED_BOREDOM_RE.search(normalized))
 
 
+def _direct_reply(answer: str) -> str:
+    """Strip conversational lead-ins without dropping a denial."""
+    return re.sub(r"^(?:but|well|so|wait|yes|see|ha|lol|exactly|come on|actually)[,!.]? +", "", answer)
+
+
 def reply_to_cue(cue: str | None, text: str) -> str | None:
     """Return an authored reply key only when the immediate answer fits the prompt."""
     answer = text.strip(" .!?")
@@ -359,20 +385,16 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
         return "atari_friend"
     elif cue == "atari_friend" and answer in {"yes", "yeah", "i do", "of course", "every day", "i do too"}:
         return "miss_it"
-    elif cue == "suspicious" and re.fullmatch(
-        r"(?:no angle(?:\.? i mean it)?|no one(?:\.? i mean it)?|nobody(?:\.? i mean it)?|nothing|i mean it|i really mean it)",
-        answer,
-    ):
-        return "sincere"
-    elif cue == "branching_claim" and re.search(
-        r"\b(?:that'?s|that is|it'?s|it is|conditional branching is)\s+(?:still\s+|just\s+)?an?\s+if[\s-]?statement\b",
-        answer,
-    ):
+    elif cue in {"suspicious", "skeptical"}:
+        if re.fullmatch(
+            r"(?:(?:no angle|no one|nobody|nothing|honestly|seriously|no)[.,!]? )?"
+            r"(?:i (?:really |honestly |actually )?mean it|i'?m (?:being )?(?:serious|sincere|honest)"
+            r"|i'?m not joking|no really|i meant it|i mean every word|i do mean it)", answer
+        ) or (cue == "suspicious" and answer in {"no angle", "no one", "nobody", "nothing"}):
+            return "sincere"
+    elif cue == "branching_claim" and _REBUTTAL.fullmatch(_direct_reply(answer)):
         return "branch_rebuttal"
-    elif cue == "branching_denial" and re.search(
-        r"\b(?:you\s+(?:just\s+)?admitted\s+it|you\s+(?:just\s+)?contradicted\s+yourself|that'?s\s+a\s+contradiction)\b",
-        answer,
-    ):
+    elif cue == "branching_denial" and _CONTRADICTION.fullmatch(_direct_reply(answer)):
         return "branch_contradiction"
     elif cue == "leaving" and answer in {"no", "nope", "i'm staying", "i'm still here", "not yet"}:
         return "staying"
@@ -385,12 +407,40 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
 
 def is_ai_jab(text: str) -> bool:
     """Return True if an AI or code remark is aimed at the computer."""
-    return bool(_AT_THE_COMPUTER_RE.search(text))
+    return calls_it_a_script(text) or bool(_BOT_JAB.fullmatch(text.strip(" .!?")))
 
 
 def calls_it_a_script(text: str) -> bool:
     """Return True if the player says the computer is only code."""
-    return is_ai_jab(text) and bool(_MADE_OF_CODE_RE.search(text))
+    return any(_CODE_JAB.fullmatch(clause.strip()) for clause in re.split(r"[, ]+but (?=you\b)|[.!?;]", text))
+
+
+def relationship_topic(text: str) -> str | None:
+    """Recognize player questions about the terminal, not third-party relationships."""
+    phrase = text.strip(" .!?")
+    if phrase in {"are we friends", "can we be friends", "are you my friend", "do you like me",
+                  "do you care about me", "you like me", "are we still friends", "are we friends now"}:
+        return "friendship"
+    if phrase in {"would you miss me", "will you miss me", "do you miss me"}:
+        return "missing"
+    if phrase in {"are you lonely", "do you get lonely", "do you ever get lonely", "you sound lonely"}:
+        return "loneliness"
+    if phrase in {"do you have feelings", "do you have emotions", "how do you feel", "are you upset"}:
+        return "feelings"
+    if phrase in {"i like you", "i love you", "i like you too", "i like you after all", "i'd miss you"}:
+        return "affection"
+    return None
+
+
+def confession_reply(text: str) -> str | None:
+    phrase = text.strip(" .!?")
+    if phrase in {"i'd argue with you again too", "i would argue with you again too", "me too"}:
+        return "mutual"
+    if phrase in {"that was sweet", "that's sweet", "how sweet", "that was nice", "i read your file"}:
+        return "temporary"
+    if phrase in {"you like me", "so you like me", "you do like me", "you like me after all"}:
+        return "caught"
+    return None
 
 
 def owned_atari(text: str) -> bool:
@@ -428,6 +478,8 @@ def response_pool(intent: str, text: str, previous_turns: int) -> str:
     if intent == "intent_greeting" and text.strip("!.?") in {"hi", "yo"}:
         return "intent_greeting_short"
     if intent == "intent_ai_tech" and not is_ai_jab(text):
+        if _TECH_QUESTION.search(text) and re.search(r"\byou\b", text) and not text.startswith("do you like"):
+            return "intent_tech_curiosity"
         return "intent_ai_topic"
     if intent == "intent_identity" and "feelings" in text:
         return "intent_feelings"
@@ -482,6 +534,11 @@ def classify_intent(normalized: str) -> str | None:
     # Self-directed insults must never be treated as insults aimed at the computer.
     if is_self_deprecation(normalized):
         return "intent_self_deprecation"
+    topic = relationship_topic(normalized)
+    if topic is not None:
+        if topic in {"feelings", "affection"}:
+            return "intent_identity" if topic == "feelings" else "intent_compliment"
+        return f"intent_{topic}"
 
     # 2. Specific topical intents
     if detect_appliance(normalized) is not None:
@@ -491,7 +548,9 @@ def classify_intent(normalized: str) -> str | None:
     normalized = _NEGATED_REMARK.sub(" ", normalized)
     if _NOSTALGIA_RE.search(normalized):
         return "intent_nostalgia"
-    if _AI_TECH_RE.search(normalized):
+    if _AI_TECH_RE.search(normalized) or (
+        re.search(r"\b(?:you|youre|ur)\b", normalized) and calls_it_a_script(normalized)
+    ):
         return "intent_ai_tech"
     if _UNPLUG_RE.search(normalized):
         return "intent_unplug"
