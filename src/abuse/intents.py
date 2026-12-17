@@ -36,7 +36,7 @@ _DISTRESS_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?<!\byoure )(?<!\byou are )(?<!\byoud be )(?<!\byou would be )\bbetter\s+off\s+dead\b"),
     re.compile(r"\bbetter\s+off\s+without\s+me\b|\b(?:nobody|no\s+one)\s+(?:would\s+miss|loves)\s+me\b"),
     re.compile(r"\bhate\s+my\s?self\b"),
-    re.compile(rf"\b(?:im|i\s+am|i\s+feel|feeling)\s+{_INTENSIFIERS}(?:worthless|hopeless|burden|failure|depressed)\b"),
+    re.compile(rf"\b(?:im|i\s+am|i\s+feel|feeling)\s+(?:like\s+)?{_INTENSIFIERS}(?:worthless|hopeless|burden|failure|depressed)\b"),
     re.compile(rf"\bi\s+feel\s+(?:like\s+)?{_INTENSIFIERS}(?:useless|pathetic|broken)\b"),
 )
 
@@ -67,7 +67,7 @@ _GRIEF_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 # Mild self-insults stay in the game, but the computer must never agree with them.
 _SELF_DEPRECATION_RE = re.compile(
-    rf"\b(?:im|i\s+am)\s+{_INTENSIFIERS}"
+    rf"\b(?:im|i\s+am|i\s+feel(?:\s+like)?|feeling(?:\s+like)?)\s+{_INTENSIFIERS}"
     r"(?:stupid|idiot|moron|dumb|dumbass|useless|pathetic|loser|trash|garbage|lame|annoying|broken|terrible|awful|worst)\b"
 )
 
@@ -84,6 +84,22 @@ _APPLIANCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("microwave", re.compile(r"\bmicrowaves?\b")),
 )
 
+# An object in the room isn't necessarily an accusation against the terminal.
+_APPLIANCE_JAB = re.compile(
+    r"\b(?:you(?:'re|re| are| (?:sound|look|act) like| remind me of| resemble)|"
+    r"are you|call(?:ed|ing)? you|ur|worse than|still)\s+"
+    r"(?:(?:a|an|my|the|like|just|only|really|basically|still|glorified|angry|stupid|"
+    r"dumb|oversized|overpriced|broken|fancy|little|talking|expensive|useless)\s+)*$"
+)
+_APPLIANCE_DENIAL = re.compile(r"\b(?:not|never|no|isn'?t|aren'?t|wasn'?t)\s+(?:really\s+)?(?:a\s+)?(?:glorified\s+)?$")
+_NEGATED_REMARK = re.compile(
+    r"\b(?:not|never|isn'?t|aren'?t|wasn'?t|don'?t|didn'?t|won'?t|can'?t)\s+"
+    r"(?:(?:really|very|that|so|even|a|an|going to)\s+)*"
+    r"(?:sorry|apologize|win|surrender|give up|love you|respect|stupid|idiot|"
+    r"dumb|useless|broken|loser|pathetic|annoying|awful|terrible|unplug|delete you)\b"
+    r"|\byou win (?:nothing|absolutely nothing)\b|\b(?:not|don'?t) think you win\b"
+)
+
 _NOSTALGIA_RE = re.compile(r"\b(atari|1981|basic|cassette|windows\s+vista|vista|windows\s+me)\b")
 _AI_TECH_RE = re.compile(
     r"\b(python|script|if[\s-]?statements?|chatbot|chat\s+bot|artificial\s+intelligence|"
@@ -95,7 +111,7 @@ _UNPLUG_RE = re.compile(
 )
 
 _NEGATED_COMPLIMENT_RE = re.compile(
-    r"\b(?:not|never|hardly|barely)\s+(?:very\s+|that\s+|even\s+)?(?:funny|smart|clever|good|impressive|helpful|cool)\b"
+    r"\b(?:not|never|hardly|barely|aren'?t|isn'?t|wasn'?t)\s+(?:very\s+|that\s+|even\s+)?(?:funny|smart|clever|good|impressive|helpful|cool|hilarious|brilliant|awesome)\b"
 )
 _SARCASTIC_INSULT_RE = re.compile(
     r"\b(?:funny\s+looking|like\s+how\s+(?:stupid|dumb|bad|useless)|think\s+you'?re\s+so\s+smart)\b"
@@ -122,7 +138,7 @@ _PURPOSE_RE = re.compile(
 _IDENTITY_RE = re.compile(
     r"\b(who\s+are\s+you|what\s+are\s+you|are\s+you\s+real|what'?s\s+your\s+name|do\s+you\s+have\s+feelings)\b"
 )
-_NEGATED_BOREDOM_RE = re.compile(r"\b(?:not|never|hardly)\s+(?:bored|boring)\b")
+_NEGATED_BOREDOM_RE = re.compile(r"\b(?:not|never|hardly|isn'?t|aren'?t)\s+(?:really |that )?(?:bored|boring)\b")
 _BORED_RE = re.compile(r"\b(bored|boring)\b")
 _DISMISSAL_RE = re.compile(r"\b(whatever|boring|bored|ok|okay|k|meh|sure|fine|idc|don't\s+care|bye|goodbye)\b")
 _GREETING_RE = re.compile(r"\b(hi|hello|hey|howdy|yo|sup|good\s+morning|good\s+afternoon|good\s+evening|greetings)\b")
@@ -192,11 +208,66 @@ def is_exit_help_request(normalized: str) -> bool:
 
 
 def detect_appliance(normalized: str) -> str | None:
-    """Return a controlled appliance category name if present, else None."""
+    """Recognize direct comparisons and short taunts, not incidental mentions."""
     for name, pattern in _APPLIANCE_PATTERNS:
-        if pattern.search(normalized):
+        match = pattern.search(normalized)
+        if not match:
+            continue
+        before = normalized[:match.start()]
+        if _APPLIANCE_DENIAL.search(before):
+            continue
+        short_taunt = re.fullmatch(
+            r"(?:(?:yes|yep|you|are|a|an|no|ok|still|just|glorified|stupid|come on|hey|dumb|again|angry|little)[ ,.!]+)*",
+            before,
+        )
+        if _APPLIANCE_JAB.search(before) or (
+            short_taunt and normalized[match.end():].strip(" .,!?") in {"", "again"}
+        ):
             return name
     return None
+
+
+def denies_boredom(normalized: str) -> bool:
+    return bool(_NEGATED_BOREDOM_RE.search(normalized))
+
+
+def reply_to_cue(cue: str | None, text: str) -> str | None:
+    """Return an authored reply key only when the immediate answer fits the prompt."""
+    answer = text.strip(" .!?")
+    if cue == "calculator":
+        if re.fullmatch(r"(?:it'?s |the answer is |that's )?(?:56|fifty[ -]six)", answer):
+            return "math_right"
+        if re.fullmatch(r"(?:it'?s |the answer is )?-?[0-9]{1,6}", answer):
+            return "math_wrong"
+        if answer in {"no", "you do it", "i don't know", "idk", "no idea", "i refuse"}:
+            return "math_pass"
+    elif cue == "toaster":
+        if re.fullmatch(
+            r"(?:i(?:'d like| want) (?:it )?)?(?:light|lightly|medium|dark|golden|well done|burnt|black|brown)"
+            r"(?: brown| toasted)?(?:,? with butter)?(?:,? please)?", answer
+        ):
+            return "toast_order"
+        if answer in {"butter", "with butter", "buttered"}:
+            return "butter"
+    elif cue == "toast_order" and answer in {"butter", "with butter", "buttered", "with butter please"}:
+        return "butter"
+    elif cue == "atari_model" and re.fullmatch(r"(?:(?:an? |the )?atari |an? |the )?(?:400|800|800xl|600xl|130xe|65xe)", answer):
+        return "atari_friend"
+    elif cue == "atari_friend" and answer in {"yes", "yeah", "i do", "of course", "every day", "i do too"}:
+        return "miss_it"
+    elif cue == "suspicious" and answer in {"no angle", "no angle. i mean it", "nothing", "i mean it"}:
+        return "sincere"
+    elif cue == "leaving" and answer in {"no", "nope", "i'm staying", "i'm still here", "not yet"}:
+        return "staying"
+    elif cue == "bored_exit" and answer in {"you repeat yourself", "you keep repeating yourself"}:
+        return "explanation"
+    elif cue == "bored_exit" and answer in {"you're boring", "you are boring", "you know what i mean"}:
+        return "hurt_pride"
+    return None
+
+
+def owned_atari(text: str) -> bool:
+    return bool(re.search(r"\bi (?:used to (?:own|have)|had|owned) an atari[.!?]*$", text))
 
 
 def mentions_vista(normalized: str) -> bool:
@@ -219,6 +290,28 @@ def is_yes_no_question(normalized: str) -> bool:
 def is_math_question(normalized: str) -> bool:
     """Return True if normalized text asks an arithmetic expression like 2+2."""
     return bool(_MATH_RE.search(normalized))
+
+
+def is_two_plus_two(text: str) -> bool:
+    return bool(re.fullmatch(r"(?:(?:what is|what's|whats|calculate) )?2 *\+ *2[.?!]*", text))
+
+
+def response_pool(intent: str, text: str, previous_turns: int) -> str:
+    """Choose a stable shuffle bag whose lines all fit this particular input."""
+    if intent == "intent_greeting" and text.strip("!.?") in {"hi", "yo"}:
+        return "intent_greeting_short"
+    if intent == "intent_identity" and "feelings" in text:
+        return "intent_feelings"
+    if intent == "intent_dismissal" and is_bye_dismissal(text):
+        return "intent_dismissal_bye"
+    if intent == "intent_question":
+        if is_math_question(text):
+            return "intent_two_plus_two" if is_two_plus_two(text) else "intent_question_math"
+        if is_joke_request(text):
+            return "intent_question_joke_late" if previous_turns >= 3 else "intent_question_joke"
+        if is_yes_no_question(text):
+            return "intent_question_yes_no"
+    return intent
 
 
 def is_joke_request(normalized: str) -> bool:
@@ -250,10 +343,9 @@ def is_gibberish(normalized: str) -> bool:
     if _KEYBOARD_SMASH_RE.search(normalized) or _REPEAT_CHAR_RE.search(normalized):
         return True
     # Single long token with no vowels at all (not in allowlist)
-    if len(alpha_tokens) == 1 and len(alpha_tokens[0]) >= 5:
-        if not any(v in alpha_tokens[0] for v in "aeiouy"):
-            return True
-    return False
+    return len(alpha_tokens) == 1 and len(alpha_tokens[0]) >= 5 and not any(
+        v in alpha_tokens[0] for v in "aeiouy"
+    )
 
 
 def classify_intent(normalized: str) -> str | None:
@@ -265,6 +357,9 @@ def classify_intent(normalized: str) -> str | None:
     # 2. Specific topical intents
     if detect_appliance(normalized) is not None:
         return "intent_appliance"
+    if any(pattern.search(normalized) for _, pattern in _APPLIANCE_PATTERNS):
+        return "intent_appliance_topic"
+    normalized = _NEGATED_REMARK.sub(" ", normalized)
     if _NOSTALGIA_RE.search(normalized):
         return "intent_nostalgia"
     if _AI_TECH_RE.search(normalized):
@@ -277,6 +372,8 @@ def classify_intent(normalized: str) -> str | None:
         return "intent_insult"
 
     # 4. Compliment / apology / surrender
+    if is_yes_no_question(normalized) and _COMPLIMENT_RE.search(normalized):
+        return "intent_question"
     if _COMPLIMENT_RE.search(normalized):
         return "intent_compliment"
     if _APOLOGY_RE.search(normalized):

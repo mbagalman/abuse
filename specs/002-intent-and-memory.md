@@ -1,6 +1,6 @@
 # SPEC-002: Intent Recognition, Escalating Repetition & Session Memory
 
-**Status:** Ready for Implementation  
+**Status:** Implemented in v0.2.0 and refined in v0.2.1. Human playtesting of the revision is pending.
 **Slice:** 2 of 6  
 **Depends On:** [001-core-loop.md](./001-core-loop.md), [persona.md](../persona.md)
 
@@ -24,7 +24,7 @@ Turn *Abuse* from an obnoxious random-insult dispenser into a computer that **li
 
 ## 3. Conversational Intent Recognition & Competing-Intent Precedence
 
-### 3.1 The 14 Intent Categories
+### 3.1 The 14 Core Intent Categories
 Situational jokes (e.g., *"Eight kilobytes..."*, *"I survived Windows ME"*, *"No."*, *"ticket #00000001"*) move out of generic fallback into targeted intent categories:
 
 | Intent Category | Representative Inputs | Comedic Angle |
@@ -76,10 +76,10 @@ When a single input contains multiple signals (e.g., *"Sorry, but you're an idio
      * **Strike 1:** Cool annoyance (*"Yes. We've established that."*)
      * **Strike 2:** Growing irritation (*"Are we testing the keyboard?"*)
      * **Strike 3:** Losing composure (*"Repeating it a third time won't unlock a secret ending. Probably."*)
-     * **Strike 4+:** Peak exasperation (*"I'm beginning to understand why your previous computer stopped working."*)
+     * **Strike 4:** Peak exasperation (*"I'm beginning to understand why your previous computer stopped working."*). Later strikes rotate through a separate pool.
    * Resets to `0` on any non-repeated non-empty input.
 2. **Thematic Appliance Repetition (`appliance_mentions`):**
-   * Triggered by any input mentioning the tracked appliance (even with varied wording like `"You're a toaster"` → `"Yes you are. A toaster."` → `"Come on, toaster."`):
+   * Direct comparisons and short taunts advance the sequence even with varied wording. Incidental references such as `my printer is broken` use `intent_appliance_topic` without recording a grudge.
      * **Mention 1:** Initial appliance-specific roast (records `appliance_type`, `appliance_first_turn`).
      * **Mention 2:** Denial 1 (*"I am not a toaster."* / appliance-specific).
      * **Mention 3:** Denial 2 (*"I do not make toast."* / appliance-specific).
@@ -100,6 +100,7 @@ class SessionMemory:
     appliance_first_turn: int | None = None
     appliance_last_turn: int | None = None
     appliance_climax_reached: bool = False
+    retired_appliances: set[str] = field(default_factory=set)
     event_turns: dict[str, int] = field(default_factory=dict)  # "bored", "compliment", "apology", "shout", "exit_attempt", "insult", "vista"
     last_intent: str | None = None
     last_bot_cue: str | None = None            # e.g. "need_a_second", "insult_apology_1"
@@ -109,7 +110,7 @@ class SessionMemory:
 ```
 
 ### Callback Eligibility, Cooldown & Visibility
-* **In-Intent Visibility:** Memory callbacks can fire **inside** eligible recognized intents (`intent_purpose`, `intent_question`, `intent_nostalgia`, `intent_compliment`) as well as generic `fallback`—so good intent classification never hides memory!
+* **Relevance:** Reserve each callback for a compatible prompt. An active toaster grudge can answer “what do you want?” or “what is 2+2?”. A retired toast joke can answer “are you still there?”. A prior compliment can color a later insult. Preserve unrelated questions and joke requests without consuming the callback.
 * **Eligibility Rules:**
   1. At least **3 turns** have elapsed since the original event (`current_turn - event_turn >= 3`).
   2. Each callback key fires **at most once** per session (`key not in callbacks_fired`).
@@ -126,6 +127,22 @@ class SessionMemory:
 
 ---
 
+### 6.1 Follow-ups in v0.2.1
+
+The next input can answer a specific prompt. A matched answer returns `intent_followup` and may set up another question. Only the actual line that asked the question opens the cue. Blank input (except the Vista pause), unrelated input, oversized text, repeats and exit controls interrupt pending exchanges. The boredom exit line can open a new exchange.
+
+| Setup | Recognized replies |
+| --- | --- |
+| Toaster payoff | Browning preference, then optional butter |
+| Calculator challenge | 56, a different integer or declining to answer |
+| Owning an Atari | Model, then whether the player misses it |
+| Suspicious compliment or reluctant victory | Sincere reassurance or deciding to stay |
+| Boredom exit or requested toaster apology | Explanation or apology |
+
+Retracting boredom cancels the exit gag. Retired appliances stay retired across switches. Entering support mode clears pending cues, grudge progress, event history and previous input. It preserves score, counted turns, exit attempts, retired jokes and spent callbacks.
+
+Use separate response pools for short greetings, questions about feelings, numeric replies, early joke requests and specific arithmetic jokes. Match common contracted denials before recording praise, apologies and surrender. These local patterns cover selected phrases and cannot interpret every sentence.
+
 ## 7. Scoring Under SPEC-002
 
 Retain simple participation scoring until `SPEC-004`:
@@ -136,14 +153,16 @@ Retain simple participation scoring until `SPEC-004`:
 
 ## 8. Measurable Acceptance Criteria
 
-- [ ] Phrase-scoped distress negation passes mixed-clause tests (`"I am not suicidal but I want to hurt myself"` → `safety_support`) and handles `"don't want to die"` / `"do not want to die"` consistently.
-- [ ] `"how do I stop you from repeating yourself?"` does not falsely trigger `exit_help`.
-- [ ] All 14 intent categories are implemented and verified by unit tests.
-- [ ] At least 20 competing-intent, negation, and sarcasm test cases pass.
-- [ ] Literal repetition escalates across strikes 1–4+ and resets on new input.
-- [ ] Thematic appliance escalation works with varied wording, retires after climax, and produces zero wrong-appliance callbacks across `toaster`, `calculator`, `printer`, and `microwave`.
-- [ ] Memory callbacks fire within eligible recognized intents, respect the 3-turn gap/cooldown, and never echo raw user input.
-- [ ] All 3 multi-turn combinations (Vista pause, Insult → Apology → Backpedal, Boredom → `exit`) pass tests, and contextual exit jokes never block 3rd-attempt `really exit` discovery.
-- [ ] Acronym/vowel-starved safeguards prevent `DOS`, `BASIC`, `hmmm`, `ctrl` from misclassifying as shouting/gibberish.
-- [ ] Seed-42 baseline transcript classifies all 11 ordinary conversational inputs into appropriate intents (documented in `specs/002-actual-transcripts.md`), alongside a separate 20-turn uncooperative player transcript.
-- [ ] All `SPEC-001`, `SPEC-002`, and `test_content_safety.py` tests pass with `pytest`.
+- [x] Phrase-scoped distress negation passes mixed-clause tests (`"I am not suicidal but I want to hurt myself"` → `safety_support`) and handles `"don't want to die"` / `"do not want to die"` consistently.
+- [x] `"how do I stop you from repeating yourself?"` does not falsely trigger `exit_help`.
+- [x] All 14 intent categories are implemented and verified by unit tests.
+- [x] At least 20 competing-intent, negation, and sarcasm test cases pass.
+- [x] Literal repetition escalates across strikes 1–4+ and resets on new input.
+- [x] Thematic appliance escalation works with varied wording, retires after climax, and produces zero wrong-appliance callbacks across `toaster`, `calculator`, `printer`, and `microwave`.
+- [x] Memory callbacks fire within eligible recognized intents, respect the 3-turn gap/cooldown, and never echo raw user input.
+- [x] All 3 multi-turn combinations (Vista pause, Insult → Apology → Backpedal, Boredom → `exit`) pass tests, and contextual exit jokes never block 3rd-attempt `really exit` discovery.
+- [x] Acronym/vowel-starved safeguards prevent `DOS`, `BASIC`, `hmmm`, `ctrl` from misclassifying as shouting/gibberish.
+- [x] Seed-42 baseline transcript classifies all 11 ordinary conversational inputs into appropriate intents (documented in `specs/002-actual-transcripts.md`), alongside a separate 20-turn uncooperative player transcript.
+- [x] All `SPEC-001`, `SPEC-002`, and `test_content_safety.py` tests pass with `pytest`.
+
+The [v0.2.1 playthrough](./002-v0.2.1-playthrough.md) demonstrates the new replies. The [v0.2.0 transcripts](./002-actual-transcripts.md) remain historical benchmarks for categories and scores. Individual lines can change between versions.

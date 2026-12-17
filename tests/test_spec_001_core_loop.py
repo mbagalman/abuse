@@ -7,9 +7,9 @@ import random
 
 import pytest
 
-from abuse.cli import run_cli
-from abuse.engine import Engine, MAX_INPUT_LENGTH, normalize_input
 from abuse import responses
+from abuse.cli import run_cli
+from abuse.engine import MAX_INPUT_LENGTH, Engine, normalize_input
 
 
 class _InterruptingInput:

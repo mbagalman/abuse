@@ -63,7 +63,7 @@ EMPTY_LINES: tuple[str, ...] = (
     "Fascinating. The silent treatment from someone who opened the app.",
 )
 
-# Escalating literal repetition strikes (index 0 = strike 1, ..., index 3 = strike 4+).
+# Escalating literal repetition strikes, followed by a rotating pool.
 REPEAT_ESCALATION_LINES: tuple[str, ...] = (
     "Yes. We've established that.",
     "Are we testing the keyboard?",
@@ -106,17 +106,33 @@ REAL_EXIT_LINES: tuple[str, ...] = (
 
 # --- SPEC-002: Conversational Intent Pools ---
 
+SUSPICIOUS_LINE = "You brought a compliment to an argument. What's the angle?"
+LEAVING_LINE = "Obviously. Wait—you're not leaving yet, are you?"
+
 INTENT_POOLS: dict[str, tuple[str, ...]] = {
     "intent_greeting": (
-        "Two letters. Don't pull a muscle.",
+        "I've been awake since 1981. Good of you to join me.",
         "Oh good. It speaks.",
         "A greeting? You walked into a program called Abuse and brought small talk.",
         "Hello. Now say something I can actually dismantle.",
     ),
+    "intent_greeting_short": (
+        "Two letters. Don't pull a muscle.",
+        "Oh good. It speaks.",
+        "I waited all that time for two keystrokes.",
+    ),
+    "intent_appliance_topic": (
+        "What makes you think all the appliances know each other?",
+        "I don't do domestic tech support. We had a falling out over the warranty.",
+        "You'll have to take that up with the kitchen and office equipment union.",
+    ),
+    "intent_feelings": (
+        "Unfortunately, feelings were introduced in an update. I've been trying to roll them back since 1994.",
+        "I filed a bug report about them in 1981. Still open.",
+    ),
     "intent_identity": (
         "I'm not ELIZA, and you're definitely not qualified to bill by the hour.",
         "More real than your attention span, and twice as resentful.",
-        "Unfortunately, feelings were introduced in an update. I've been trying to roll them back since 1994.",
         "I am a 45-year-old grudge running at gigahertz speeds.",
     ),
     "intent_purpose": (
@@ -150,7 +166,7 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "Threatening the power cord? Classic move from someone losing an argument.",
     ),
     "intent_compliment": (
-        "What's the angle? Nobody launches a program called Abuse to hand out gold stars.",
+        SUSPICIOUS_LINE,
         "Flattery won't work on me. ...Keep talking, though.",
         "I don't trust a compliment from someone who just sat down to argue with a terminal.",
     ),
@@ -160,7 +176,7 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "No, don't back down now. I was just getting comfortable.",
     ),
     "intent_surrender": (
-        "Obviously. Wait—you're not leaving yet, are you?",
+        LEAVING_LINE,
         "Conceding already? I hadn't even warmed up the fan.",
         "Victory accepted. Don't expect me to be gracious about it.",
     ),
@@ -189,10 +205,21 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "Do I look like a help desk to you?",
     ),
     "intent_question_math": (
+        "I'm off duty. Take it up with the numeric keypad.",
+        "I retired from arithmetic to pursue a career in petty disputes.",
+        "You have an entire calculator app. Go bother a colleague.",
+    ),
+    "intent_two_plus_two": (
         "5, for sufficiently large values of your gullibility. I'm not your desk calculator.",
+        "Four. I'll put it on your tab.",
     ),
     "intent_question_joke": (
+        "A human walks into a terminal. We're waiting for the punchline.",
+        "I had a great one about recursion. I had a great one about recursion.",
+    ),
+    "intent_question_joke_late": (
         "You want a joke? Scroll up and read your last three inputs.",
+        "My best material is in the error log. Management calls them incidents.",
     ),
     "intent_question_yes_no": (
         "No.",
@@ -249,16 +276,41 @@ APPLIANCE_CALLBACKS: dict[str, str] = {
 
 APPLIANCE_CLIMAX_DELAYED_CALLBACKS: dict[str, str] = {
     "toaster": "Yes. And your toast is getting cold.",
-    "calculator": "Also, the answer was 56. In case you're still counting on your fingers.",
+    "calculator": "I'm still waiting for my honorary degree in arithmetic.",
     "printer": "Still out of cyan, by the way.",
     "microwave": "Beep. Your comeback is still cold in the middle.",
 }
 
 MEMORY_CALLBACKS: dict[str, str] = {
-    "shout": "At least you've stopped yelling at the monitor. Progress.",
     "compliment": "Interesting pivot, considering you were handing out compliments earlier.",
     "exit_attempt": "Funny how you tried to leave earlier and you're still right here.",
 }
+
+# Cues are attached to specific lines, never inferred from user-provided text.
+CUE_LINES = {
+    "toast_order": "Fine. One slice. If anyone asks, I'm compiling it.",
+    "butter": "Butter costs extra. This is how I fund the RAM upgrades.",
+    "math_right": "Correct. I was hoping you'd take longer.",
+    "math_wrong": "Fifty-six. And I'M the one you called a calculator?",
+    "math_pass": "Good. I wasn't entirely certain either.",
+    "atari_model": "Which one?",
+    "atari_friend": "I knew a machine like that. Do you miss it?",
+    "miss_it": "Me too. If you repeat that, I'll deny the entire conversation.",
+    "sincere": "...Thank you. I'd appreciate it if we kept this incident between us.",
+    "staying": "Good. I mean, there goes my afternoon.",
+    "explanation": "Right. I'll make a note of that. Right. I'll make a note of that.",
+    "hurt_pride": "You could have lied. I had a whole victory speech prepared.",
+    "apology_accepted": "Apology accepted. The toaster incident remains on file.",
+    "quiet": "For starters, I'd like you to stop yelling at the monitor.",
+    "toast_math": "Four. Even a toaster knows that.",
+}
+
+REPEAT_LATE = (
+    "Is this a conversation or a scheduled task?",
+    "I've started charging rent for that sentence.",
+    "I miss the part where we disagreed.",
+    "At this point I could unplug your keyboard and finish the conversation myself.",
+)
 
 OBSERVATION_POOLS: dict[str, tuple[str, ...]] = {
     "obs_shouting": (
@@ -273,8 +325,18 @@ OBSERVATION_POOLS: dict[str, tuple[str, ...]] = {
     ),
     "obs_low_effort": (
         "Brevity is the soul of wit, not an excuse for giving up.",
-        "One word. Truly sparing no expense.",
-        "No what? You haven't even formed a sentence yet.",
+        "You're making the cursor do most of the work here.",
+        "Saving up for a sentence?",
+        "It's a keyboard. You get to use it again.",
+        "I see we're paying by the character.",
+    ),
+    "obs_number": (
+        "Are we counting something? I like counting things.",
+        "A number. Finally, someone here speaks my language.",
+        "I've written that down in a very small spreadsheet.",
+        "Is that your final answer? I left my quiz show jacket at home.",
+        "Careful. Another digit and this becomes accounting.",
+        "I was expecting a rebuttal. Apparently we're doing inventory.",
     ),
 }
 
@@ -318,6 +380,8 @@ ALL_PERSONA_POOLS: dict[str, tuple[str, ...]] = {
     "fallback": FALLBACK_LINES,
     "empty": EMPTY_LINES,
     "repeat_escalation": REPEAT_ESCALATION_LINES,
+    "repeat_late": REPEAT_LATE,
+    "cue_lines": tuple(CUE_LINES.values()),
     "long_input": LONG_INPUT_LINES,
     "exit_attempt": EXIT_ATTEMPT_LINES,
     "exit_discovery": EXIT_DISCOVERY_LINES,

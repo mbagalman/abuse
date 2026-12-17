@@ -1,4 +1,4 @@
-"""Pure conversational state machine for SPEC-001 & SPEC-002 (v0.2.0)."""
+"""Pure conversational state machine for SPEC-001 & SPEC-002."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ class SessionMemory:
     appliance_first_turn: int | None = None
     appliance_last_turn: int | None = None
     appliance_climax_reached: bool = False
+    retired_appliances: set[str] = field(default_factory=set)
     event_turns: dict[str, int] = field(default_factory=dict)
     last_intent: str | None = None
     last_bot_cue: str | None = None
@@ -104,8 +105,12 @@ class Engine:
     def _enter_support_mode(self) -> None:
         """Enter support mode and drop pending joke setups so none fire after `resume`."""
         self.state.in_support_mode = True
-        self.state.memory.last_intent = None
-        self.state.memory.last_bot_cue = None
+        self.state.last_non_empty_input = None
+        old = self.state.memory
+        self.state.memory = SessionMemory(
+            retired_appliances=old.retired_appliances,
+            callbacks_fired=old.callbacks_fired,
+        )
 
     def _handle_safety_or_support(self, normalized: str) -> TurnResult | None:
         """Handle crisis/grief detection and sticky support-mode turns."""
@@ -156,6 +161,7 @@ class Engine:
             )
 
         if is_exit_help_request(normalized):
+            mem.last_intent = None
             self.state.turn_count += 1
             self.state.last_non_empty_input = normalized
             mem.consecutive_repeat_count = 0
@@ -166,6 +172,7 @@ class Engine:
             )
 
         if normalized in {"exit", "quit"}:
+            mem.last_intent = None
             self.state.turn_count += 1
             self.state.exit_attempts += 1
             self.state.last_non_empty_input = normalized
@@ -186,6 +193,7 @@ class Engine:
                     mem.callbacks_fired.add("bored_exit")
                     mem.last_callback_turn = self.state.turn_count
                     msg = responses.EXIT_BORED_CALLBACK_LINE
+                    mem.last_bot_cue = "bored_exit"
                 else:
                     msg = self._pick("exit_attempt", responses.EXIT_ATTEMPT_LINES)
             return TurnResult(message=msg, category="exit_attempt")
@@ -198,8 +206,9 @@ class Engine:
 
         if normalized == "":
             self.state.turn_count += 1
-            if mem.last_bot_cue == "need_a_second":
-                mem.last_bot_cue = None
+            mem.last_intent = None
+            cue, mem.last_bot_cue = mem.last_bot_cue, None
+            if cue == "need_a_second":
                 return TurnResult(
                     message=responses.VISTA_EMPTY_FOLLOWUP,
                     category="empty",
@@ -212,6 +221,7 @@ class Engine:
 
         if len(raw_text) > MAX_INPUT_LENGTH:
             self.state.turn_count += 1
+            mem.last_intent = None
             mem.last_bot_cue = None
             return TurnResult(
                 message=self._pick("long_input", responses.LONG_INPUT_LINES),
@@ -232,10 +242,11 @@ class Engine:
             mem.appliance_type = appliance
             mem.appliance_mentions = 1
             mem.appliance_first_turn = self.state.turn_count
-            mem.appliance_climax_reached = False
+            mem.appliance_climax_reached = appliance in mem.retired_appliances
         mem.appliance_last_turn = self.state.turn_count
 
         seq = responses.APPLIANCE_SEQUENCES[appliance]
+        mem.last_bot_cue = None
         if mem.appliance_climax_reached:
             msg = seq[4]
         elif mem.appliance_mentions == 1:
@@ -247,12 +258,14 @@ class Engine:
         else:
             msg = seq[3]
             mem.appliance_climax_reached = True
+            mem.retired_appliances.add(appliance)
+            if appliance in {"toaster", "calculator"}:
+                mem.last_bot_cue = appliance
 
         if shouted and not mem.appliance_climax_reached:
             msg = f"{responses.SHOUT_PREFIX}{msg}"
 
         mem.last_intent = "intent_appliance"
-        mem.last_bot_cue = None
         return TurnResult(message=msg, category="intent_appliance", score_delta=1)
 
     def _handle_literal_repeat(self, normalized: str, shouted: bool) -> TurnResult | None:
@@ -271,9 +284,14 @@ class Engine:
         self.state.turn_count += 1
         mem.consecutive_repeat_count += 1
         mem.last_bot_cue = None
-        idx = min(mem.consecutive_repeat_count - 1, len(responses.REPEAT_ESCALATION_LINES) - 1)
+        mem.last_intent = None
+        idx = mem.consecutive_repeat_count - 1
         return TurnResult(
-            message=responses.REPEAT_ESCALATION_LINES[idx],
+            message=(
+                responses.REPEAT_ESCALATION_LINES[idx]
+                if idx < len(responses.REPEAT_ESCALATION_LINES)
+                else self._pick("repeat_late", responses.REPEAT_LATE)
+            ),
             category="repeat",
             score_delta=0,
         )
@@ -286,137 +304,98 @@ class Engine:
         next_turn = self.state.turn_count + 1
         if (next_turn - event_turn) < CALLBACK_MIN_GAP:
             return False
-        if mem.last_callback_turn is not None and (next_turn - mem.last_callback_turn) < CALLBACK_COOLDOWN:
-            return False
-        return True
+        return mem.last_callback_turn is None or next_turn - mem.last_callback_turn >= CALLBACK_COOLDOWN
 
-    def _maybe_intent_callback(self, intent: str) -> str | None:
-        """Return an in-intent memory callback if eligible for this intent."""
+    def _maybe_intent_callback(self, intent: str, text: str) -> str | None:
+        """Only spend a callback when its wording actually fits the question."""
         mem = self.state.memory
-        eligible_intents = {"intent_purpose", "intent_question", "intent_nostalgia", "intent_compliment", "fallback"}
-        if intent not in eligible_intents:
-            return None
+        appliance = mem.appliance_type
+        prompt = text.strip(" .!?")
 
-        # 1. Delayed post-climax appliance callback
-        if (
-            mem.appliance_type is not None
-            and mem.appliance_climax_reached
-            and self._callback_allowed(f"appliance_delayed_{mem.appliance_type}", mem.appliance_last_turn)
-        ):
-            key = f"appliance_delayed_{mem.appliance_type}"
+        def use(key: str, line: str) -> str:
             mem.callbacks_fired.add(key)
             mem.last_callback_turn = self.state.turn_count + 1
-            return responses.APPLIANCE_CLIMAX_DELAYED_CALLBACKS[mem.appliance_type]
+            return line
 
-        # 2. Active appliance grudge callback (strictly matching recorded appliance_type)
-        if (
-            mem.appliance_type is not None
-            and not mem.appliance_climax_reached
-            and intent in {"intent_purpose", "intent_question", "fallback"}
-            and self._callback_allowed(f"appliance_{mem.appliance_type}", mem.appliance_first_turn)
+        if appliance and mem.appliance_climax_reached:
+            key = f"appliance_delayed_{appliance}"
+            if prompt in {"are you still there", "still there", "you there"} and self._callback_allowed(
+                key, mem.appliance_last_turn
+            ):
+                return use(key, responses.APPLIANCE_CLIMAX_DELAYED_CALLBACKS[appliance])
+
+        if appliance and not mem.appliance_climax_reached:
+            key = f"appliance_{appliance}"
+            if self._callback_allowed(key, mem.appliance_first_turn):
+                if appliance == "toaster" and intents.is_two_plus_two(text):
+                    return use(key, responses.CUE_LINES["toast_math"])
+                if intent == "intent_purpose" and "want" in text:
+                    if appliance == "toaster":
+                        mem.last_bot_cue = "requested_apology"
+                    return use(key, responses.APPLIANCE_CALLBACKS[appliance])
+
+        if intent == "intent_purpose" and "want" in text and self._callback_allowed(
+            "shout", mem.event_turns.get("shout")
         ):
-            key = f"appliance_{mem.appliance_type}"
-            mem.callbacks_fired.add(key)
-            mem.last_callback_turn = self.state.turn_count + 1
-            return responses.APPLIANCE_CALLBACKS[mem.appliance_type]
-
-        # 3. General event callbacks (shout, exit_attempt, compliment)
-        for event_key in ("exit_attempt", "shout", "compliment"):
-            if intent == "intent_compliment" and event_key == "compliment":
-                continue
-            if self._callback_allowed(event_key, mem.event_turns.get(event_key)):
-                mem.callbacks_fired.add(event_key)
-                mem.last_callback_turn = self.state.turn_count + 1
-                return responses.MEMORY_CALLBACKS[event_key]
-
+            return use("shout", responses.CUE_LINES["quiet"])
+        returning = prompt in {"i'm still here", "i'm back", "i stayed"}
+        if (intent == "intent_compliment" or returning) and self._callback_allowed(
+            "exit_attempt", mem.event_turns.get("exit_attempt")
+        ):
+            return use("exit_attempt", responses.MEMORY_CALLBACKS["exit_attempt"])
+        if intent == "intent_insult" and self._callback_allowed("compliment", mem.event_turns.get("compliment")):
+            return use("compliment", responses.MEMORY_CALLBACKS["compliment"])
         return None
 
-    def _handle_intent(self, intent: str, normalized: str, shouted: bool) -> TurnResult:
-        """Handle recognized conversational intents, multi-turn combos, and in-intent callbacks."""
+    def _scored_turn(self, text: str, category: str, message: str, cue: str | None = None) -> TurnResult:
+        """Commit one ordinary turn, expiring any unconsumed prompt."""
+        self.state.turn_count += 1
+        self.state.score += 1
+        self.state.last_non_empty_input = text
         mem = self.state.memory
+        mem.last_intent = category
+        mem.last_bot_cue = cue
+        if category in {"intent_insult", "intent_apology", "intent_compliment"}:
+            mem.event_turns[category.removeprefix("intent_")] = self.state.turn_count
+        elif category == "intent_dismissal" and intents.mentions_boredom(text):
+            mem.event_turns["bored"] = self.state.turn_count
+        return TurnResult(message=message, category=category, score_delta=1)
 
+    def _handle_intent(self, intent: str, normalized: str, shouted: bool) -> TurnResult:
+        """Handle recognized intents, multi-turn combos and contextual callbacks."""
+        mem = self.state.memory
         if intent == "intent_appliance":
             appliance = intents.detect_appliance(normalized)
             assert appliance is not None
             self.state.last_non_empty_input = normalized
             return self._handle_appliance(appliance, shouted=shouted)
 
-        # Multi-turn combo: Insult -> Apology -> Backpedal
         if intent == "intent_apology":
+            if mem.last_bot_cue == "requested_apology":
+                return self._scored_turn(normalized, intent, responses.CUE_LINES["apology_accepted"])
             if mem.last_bot_cue == "insult_apology_1":
-                self.state.turn_count += 1
-                self.state.score += 1
-                self.state.last_non_empty_input = normalized
-                mem.last_intent = intent
-                mem.last_bot_cue = None
-                mem.event_turns["apology"] = self.state.turn_count
-                return TurnResult(
-                    message=responses.INSULT_APOLOGY_STEP_2,
-                    category="intent_apology",
-                    score_delta=1,
-                )
+                return self._scored_turn(normalized, intent, responses.INSULT_APOLOGY_STEP_2)
             if mem.last_intent == "intent_insult":
-                self.state.turn_count += 1
-                self.state.score += 1
-                self.state.last_non_empty_input = normalized
-                mem.last_intent = intent
-                mem.last_bot_cue = "insult_apology_1"
-                mem.event_turns["apology"] = self.state.turn_count
-                return TurnResult(
-                    message=responses.INSULT_APOLOGY_STEP_1,
-                    category="intent_apology",
-                    score_delta=1,
-                )
+                return self._scored_turn(normalized, intent, responses.INSULT_APOLOGY_STEP_1, "insult_apology_1")
 
-        # Multi-turn setup: Vista jab sets "need_a_second" cue
-        if intent == "intent_nostalgia" and intents.mentions_vista(normalized):
-            self.state.turn_count += 1
-            self.state.score += 1
-            self.state.last_non_empty_input = normalized
-            mem.last_intent = intent
-            mem.last_bot_cue = "need_a_second"
-            mem.event_turns["vista"] = self.state.turn_count
-            msg = f"{responses.SHOUT_PREFIX}{responses.VISTA_RESPONSE}" if shouted else responses.VISTA_RESPONSE
-            return TurnResult(message=msg, category="intent_nostalgia", score_delta=1)
+        prefix = responses.SHOUT_PREFIX if shouted else ""
+        if intent == "intent_nostalgia":
+            if intents.mentions_vista(normalized):
+                mem.event_turns["vista"] = self.state.turn_count + 1
+                return self._scored_turn(normalized, intent, prefix + responses.VISTA_RESPONSE, "need_a_second")
+            if intents.owned_atari(normalized):
+                return self._scored_turn(normalized, intent, responses.CUE_LINES["atari_model"], "atari_model")
 
-        # Check for eligible in-intent memory callback before generic pool pick
-        callback_msg = self._maybe_intent_callback(intent)
-
-        self.state.turn_count += 1
-        self.state.score += 1
-        self.state.last_non_empty_input = normalized
-        mem.last_intent = intent
         mem.last_bot_cue = None
-
-        # Record notable events in structured memory
-        if intent == "intent_insult":
-            mem.event_turns["insult"] = self.state.turn_count
-        elif intent == "intent_compliment":
-            mem.event_turns["compliment"] = self.state.turn_count
-        elif intent == "intent_apology":
-            mem.event_turns["apology"] = self.state.turn_count
-        elif intent == "intent_dismissal" and intents.mentions_boredom(normalized):
-            mem.event_turns["bored"] = self.state.turn_count
-
-        if callback_msg is not None:
-            msg = f"{responses.SHOUT_PREFIX}{callback_msg}" if shouted else callback_msg
-            return TurnResult(message=msg, category=intent, score_delta=1)
-
-        if intent == "intent_dismissal" and intents.is_bye_dismissal(normalized):
-            msg = self._pick("intent_dismissal_bye", responses.INTENT_POOLS["intent_dismissal_bye"])
-        elif intent == "intent_question" and intents.is_math_question(normalized):
-            msg = self._pick("intent_question_math", responses.INTENT_POOLS["intent_question_math"])
-        elif intent == "intent_question" and intents.is_joke_request(normalized):
-            msg = self._pick("intent_question_joke", responses.INTENT_POOLS["intent_question_joke"])
-        elif intent == "intent_question" and intents.is_yes_no_question(normalized):
-            msg = self._pick("intent_question_yes_no", responses.INTENT_POOLS["intent_question_yes_no"])
-        else:
-            msg = self._pick(intent, responses.INTENT_POOLS[intent])
-
-        if shouted:
-            msg = f"{responses.SHOUT_PREFIX}{msg}"
-
-        return TurnResult(message=msg, category=intent, score_delta=1)
+        msg = self._maybe_intent_callback(intent, normalized)
+        if msg is None:
+            pool = intents.response_pool(intent, normalized, self.state.turn_count)
+            msg = self._pick(pool, responses.INTENT_POOLS[pool])
+            if msg == responses.SUSPICIOUS_LINE:
+                mem.last_bot_cue = "suspicious"
+            elif msg == responses.LEAVING_LINE:
+                mem.last_bot_cue = "leaving"
+        return self._scored_turn(normalized, intent, prefix + msg, mem.last_bot_cue)
 
     def respond(self, raw_text: str) -> TurnResult:
         """Evaluate raw_text strictly according to SPEC-001 & SPEC-002 precedence."""
@@ -442,7 +421,14 @@ class Engine:
         if (res := self._handle_literal_repeat(normalized, shouted=shouted)) is not None:
             return res
 
-        # 9. Multi-turn combos & recognized conversational intent
+        # 9. A direct answer consumes the previous prompt. Unrelated replies expire it.
+        mem = self.state.memory
+        if intents.denies_boredom(normalized):
+            mem.event_turns.pop("bored", None)
+        reply = intents.reply_to_cue(mem.last_bot_cue, normalized)
+        if reply:
+            cue = reply if reply in {"toast_order", "atari_friend"} else None
+            return self._scored_turn(normalized, "intent_followup", responses.CUE_LINES[reply], cue)
         intent = intents.classify_intent(normalized)
         if intent is not None:
             return self._handle_intent(intent, normalized, shouted=shouted)
@@ -450,36 +436,17 @@ class Engine:
         # 10. Typing & behavioral observations
         obs = intents.classify_observation(raw_text, normalized)
         if obs is not None:
-            self.state.turn_count += 1
-            self.state.score += 1
-            self.state.last_non_empty_input = normalized
-            self.state.memory.last_intent = obs
-            self.state.memory.last_bot_cue = None
-            return TurnResult(
-                message=self._pick(obs, responses.OBSERVATION_POOLS[obs]),
-                category=obs,
-                score_delta=1,
-            )
+            pool = "obs_number" if obs == "obs_low_effort" and normalized.isdecimal() else obs
+            return self._scored_turn(normalized, obs, self._pick(pool, responses.OBSERVATION_POOLS[pool]))
 
         # 11. Periodic memory callback -> otherwise generic fallback
-        callback_msg = self._maybe_intent_callback("fallback")
-        is_first_turn = self.state.turn_count == 0
-        self.state.turn_count += 1
-        self.state.score += 1
-        self.state.last_non_empty_input = normalized
-        self.state.memory.last_intent = "fallback"
-        self.state.memory.last_bot_cue = None
+        callback_msg = self._maybe_intent_callback("fallback", normalized)
 
         if callback_msg is not None:
             msg = callback_msg
-        elif is_first_turn:
+        elif self.state.turn_count == 0:
             msg = self._pick("first_turn_fallback", responses.FIRST_TURN_FALLBACK_LINES)
         else:
             msg = self._pick("fallback", responses.FALLBACK_LINES)
 
-        return TurnResult(
-            message=msg,
-            category="fallback",
-            score_delta=1,
-            should_exit=False,
-        )
+        return self._scored_turn(normalized, "fallback", msg)
