@@ -21,7 +21,7 @@ _ROOT_FILES: tuple[tuple[str, int, str], ...] = (
         8472931,
         "Turn 1: I was thinking.\nTurn 2: My keyboard slipped.\nTurn 3: It's a feature.",
     ),
-    ("README.txt", 42, "You weren't supposed to get this far."),
+    ("README.txt", 71, "You weren't supposed to get this far. Try `review` back at the prompt."),
 )
 
 # Fixed fictional subdirectories and their contents
@@ -206,12 +206,21 @@ def format_prompt(cwd: tuple[str, ...]) -> str:
     return f"PS {format_path(cwd)}> "
 
 
-def _root_files(records: set[str]) -> tuple[tuple[str, int, str], ...]:
+def _root_files(
+    records: set[str],
+    ledger_content: str | None = None,
+) -> tuple[tuple[str, int, str], ...]:
     extras = tuple(_SESSION_FILES[g] for g in sorted(records) if g in _SESSION_FILES)
+    if ledger_content is not None:
+        extras = extras + (("performance_review.txt", len(ledger_content), ledger_content),)
     return _ROOT_FILES + extras
 
 
-def _render_dir(cwd: tuple[str, ...], records: set[str]) -> str:
+def _render_dir(
+    cwd: tuple[str, ...],
+    records: set[str],
+    ledger_content: str | None = None,
+) -> str:
     if cwd == ("Bad Decisions",):
         return FAKE_SHELL_BAD_DECISIONS_DIR
 
@@ -226,7 +235,7 @@ def _render_dir(cwd: tuple[str, ...], records: set[str]) -> str:
         for dirname in _SUBDIRS:
             rows.append(f"d-----             {dirname}")
 
-    for name, length, _ in _files_in(cwd, records):
+    for name, length, _ in _files_in(cwd, records, ledger_content):
         rows.append(f"-a----   {length:>8}  {name}")
     return "\n".join(header + rows)
 
@@ -276,9 +285,11 @@ def _walk(current: tuple[str, ...], parts: list[str]) -> tuple[str, ...] | None:
 
 
 def _files_in(
-    cwd: tuple[str, ...], records: set[str]
+    cwd: tuple[str, ...],
+    records: set[str],
+    ledger_content: str | None = None,
 ) -> tuple[tuple[str, int, str], ...]:
-    return _SUBDIRS[cwd[0]] if cwd else _root_files(records)
+    return _SUBDIRS[cwd[0]] if cwd else _root_files(records, ledger_content)
 
 
 _DIR_COMMANDS = frozenset({"dir", "ls", "gci", "get-childitem"})
@@ -385,14 +396,17 @@ def conversation_route(normalized: str) -> tuple[str, str | None] | None:
 
 
 def _file_at(
-    start: tuple[str, ...], parts: list[str], records: set[str]
+    start: tuple[str, ...],
+    parts: list[str],
+    records: set[str],
+    ledger_content: str | None = None,
 ) -> tuple[str, str] | None:
     """Look up the same canonical file for both reading and mock deletion."""
     if not parts:
         return None
     folder = _walk(start, parts[:-1])
     if folder is not None:
-        for name, _, content in _files_in(folder, records):
+        for name, _, content in _files_in(folder, records, ledger_content):
             if name.lower() == parts[-1].lower():
                 return name, content
     return None
@@ -404,6 +418,7 @@ def execute(
     records: set[str],
     *,
     read_events: set[str] | None = None,
+    ledger_content: str | None = None,
 ) -> tuple[str, tuple[str, ...]]:
     """Execute a plain-text simulated PowerShell command without touching the host.
 
@@ -417,7 +432,9 @@ def execute(
         is_flag = raw_arg.startswith("-") or re.fullmatch(r"/\w", raw_arg)
         folder = _walk(*_split_path("" if is_flag else _clean_arg(raw_arg), cwd))
         return (
-            FAKE_SHELL_DIR_NOT_FOUND if folder is None else _render_dir(folder, records)
+            FAKE_SHELL_DIR_NOT_FOUND
+            if folder is None
+            else _render_dir(folder, records, ledger_content)
         ), cwd
 
     if cmd in _PWD_COMMANDS:
@@ -443,7 +460,7 @@ def execute(
         start, parts = _split_path(target, cwd)
         if _walk(start, parts) is not None:
             return FAKE_SHELL_TYPE_IS_DIR, cwd
-        item = _file_at(start, parts, records)
+        item = _file_at(start, parts, records, ledger_content)
         # Store only the successful read event, never the player's path.
         if item and read_events is not None and item[0] == _SESSION_FILES["mood_impressed"][0]:
             read_events.add("confession")
@@ -453,11 +470,14 @@ def execute(
         start, parts = _split_path(_clean_arg(raw_arg), cwd)
         if _walk(start, parts) is not None:
             return FAKE_SHELL_RM_DEFAULT, cwd
-        item = _file_at(start, parts, records)
+        item = _file_at(start, parts, records, ledger_content)
         if item is None:
             return FAKE_SHELL_RM_NOT_FOUND, cwd
         target, _ = item
-        if target in {_SESSION_FILES[g][0] for g in records if g in _SESSION_FILES}:
+        evidence_names = {_SESSION_FILES[g][0] for g in records if g in _SESSION_FILES}
+        if ledger_content is not None:
+            evidence_names.add("performance_review.txt")
+        if target in evidence_names:
             return FAKE_SHELL_RM_EVIDENCE, cwd
         if target == "excuses.log":
             return FAKE_SHELL_RM_EXCUSES, cwd

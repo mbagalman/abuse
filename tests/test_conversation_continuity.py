@@ -41,10 +41,11 @@ def test_toast_order_and_butter():
         game.respond("Medium brown, please.").message
         == responses.CUE_LINES["toast_order"]
     )
-    assert game.respond("with butter").message == responses.CUE_LINES["butter"]
+    assert game.respond("with butter").message.startswith(responses.CUE_LINES["butter"])
+    # Cold-toast callback is suppressed while Breakfast Club is pending (SPEC-005).
     assert (
         game.respond("are you still there?").message
-        == responses.APPLIANCE_CLIMAX_DELAYED_CALLBACKS["toaster"]
+        != responses.APPLIANCE_CLIMAX_DELAYED_CALLBACKS["toaster"]
     )
 
 

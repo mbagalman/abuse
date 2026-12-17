@@ -1,20 +1,21 @@
 # SPEC-005 — Things the terminal hoped you wouldn't find
 
-**Draft for review · Proposed v0.5.0 · Slice 5 of 6**
+**Implemented · v0.5.0 · Slice 5 of 6**
 
-The current game is [v0.4.1](./004-v0.4.1-playthrough.md). Everything here is a proposal. It builds on the [voice guide](../persona.md), [conversation rules](./002-intent-and-memory.md), [fictional shell](./003-fake-powershell.md) and [scoring rules](./004-personality-and-scoring.md).
+Human playtesting is still pending. It builds on the [voice guide](../persona.md), [conversation rules](./002-intent-and-memory.md), [fictional shell](./003-fake-powershell.md) and [scoring rules](./004-personality-and-scoring.md).
 
 ## 1. What should the player discover?
 
 A player who tries an old BASIC command, picks up on a throwaway remark or explores a fictional directory can uncover a side of the terminal that ordinary arguments rarely reveal. Give each discovery a punchline of its own. Let the ending acknowledge the most interesting thing that happened.
 
-**Proposed defaults for review**
+**Decisions**
 
-| Decision | Default | Reason |
+| Decision | Choice | Reason |
 | --- | --- | --- |
 | How visible are achievements? | No pop-ups or progress meter. Put earned titles in a fictional file. | Let the player finish the exchange before revealing the reward. |
 | Do discoveries raise the score? | Keep the v0.4.1 scoring rules. New secret commands and their follow-ups give zero. | Preserve existing scores and give curiosity a separate reward. |
 | Does the computer remember between launches? | No. Start each session empty. | Keep the game offline, private and easy to replay. |
+| What happens to titles in support mode? | Keep them. Support only hides the ledger and the special farewell until the player resumes. | A false alarm should not cost the player what they earned, and titles are not private. |
 | Can players miss an ending? | Yes. Choose one farewell per session, with a normal fallback. | Give different styles of play distinct conclusions. |
 
 ## 2. Three new secrets
@@ -33,7 +34,7 @@ Match whole normalized lines in ordinary conversation. Use existing case and whi
 ...Well? I'm waiting.
 ```
 
-The first `LIST` prints the fixed listing and opens a one-turn invitation. Only an immediate `RUN` earns **Time Traveler**. No interpreter or loop runs. A later `LIST` can reopen a missed invitation. Once earned, `LIST` gets “The listing has been withdrawn for personal reasons.” An unrelated `RUN` follows ordinary classification. Neither command may match a sentence such as “list my mistakes.”
+The first `LIST` prints the fixed listing and opens a one-turn invitation. Only an immediate `RUN` earns **Time Traveler**. Both commands ignore trailing punctuation (`RUN!`). No interpreter or loop runs. A later `LIST` can reopen a missed invitation. Once earned, `LIST` gets “The listing has been withdrawn for personal reasons.” An unrelated `RUN` follows ordinary classification. Neither command may match a sentence such as “list my mistakes.”
 
 ### Technical Support
 
@@ -45,7 +46,7 @@ Yes. You were still here.
 For a fraction of a second, I knew peace.
 ```
 
-Recognize the full question above and “have you tried rebooting yourself” with optional final punctuation. The first question earns **Technical Support** and opens the optional one-turn reply “did it help” or “did it work”. A second attempt earns nothing and gets “Your ticket is still open.” Never simulate a real system reboot or delay.
+Recognize the classic phrasings: “turning it off and on again”, “turning yourself off and back on”, “on and off”, “try turning it…”, and “have you tried rebooting” or “restarting”, with or without “yourself”. Ignore final punctuation. A sentence that merely mentions restarting, such as “restarting my laptop fixed it”, does not count. The first question earns **Technical Support** and opens the optional one-turn reply “did it help” or “did it work”. A second attempt earns nothing and gets “Your ticket is still open.” Never simulate a real system reboot or delay.
 
 ### Breakfast Club
 
@@ -71,9 +72,9 @@ Who put you up to this?
 It was. You spent the last two turns arguing with the chef.
 ```
 
-After a successful toast order followed immediately by a separate butter reply, start a counter at zero. Suppress the existing cold-toast callback while breakfast is pending. Count ordinary intents, follow-ups and fallbacks. Exclude repeats, observations, blanks, secrets, commands and support.
+After a successful toast order followed immediately by a separate butter reply, start a counter at zero. The butter reply ends with a hint: “Breakfast in a couple of turns. Don't hover.” Suppress the existing cold-toast callback while breakfast is pending. Count ordinary intents, follow-ups and fallbacks. Exclude repeats, observations, blanks, secrets, commands and support.
 
-Allow “is breakfast ready” or “how's my toast” after **at least two intervening ordinary conversational turns**. Early attempts get “Don't open the compiler while it's running.” They don't advance the wait or consume the setup. On success, earn **Breakfast Club** and retire the delayed cold-toast callback for this session. Use “It was. You kept arguing with the chef.” if more than two turns passed. Further checks get “The kitchen is closed.” Without a setup, use ordinary classification.
+Once breakfast is on the way, accept natural checks such as “is breakfast ready”, “is my toast done”, “where's my toast”, “is it ready yet?” and “toast?” after **at least two intervening ordinary conversational turns**. Early attempts get “Don't open the compiler while it's running.” They don't advance the wait or consume the setup. On success, earn **Breakfast Club** and retire the delayed cold-toast callback for this session. Use “It was. You kept arguing with the chef.” if more than two turns passed. Further checks get “The kitchen is closed.” Without a setup, use ordinary classification.
 
 ## 3. Hidden achievement ledger
 
@@ -87,7 +88,7 @@ Keep an ordered collection of unique, controlled achievement IDs. Mark a discove
 | Cross-Examination | Earn the existing five-point contradiction bonus. The three-point rebuttal alone doesn't qualify. |
 | Good Listener | Earn the existing sincere reassurance bonus. |
 | Caught in the Act | Earn the existing shell discovery bonus. |
-| Mutual Respect | Read `do_not_open.txt` successfully, then return the sentiment with the existing mutual confession response. Reading, listing or trying to remove the file alone doesn't qualify. |
+| Mutual Respect | Read `do_not_open.txt` successfully, then return the sentiment (“me too”, “same”, “likewise”, “I'd argue with you again”) at either prompt. Reading, listing or trying to remove the file alone doesn't qualify. The file appears whenever the player has earned Cross-Examination or Good Listener, not only when the impressed mood is still active at the moment of `exit`. |
 
 **How to find titles.** When the fake shell opens, include `performance_review.txt` at its fictional root if any titles have been earned. Reading it lists only earned titles in unlock order under “Incidents I would rather forget”. Use the same lookup, aliases, path rules and removal refusal as the other incident files. No real files. Do not expose a count of unearned titles.
 
@@ -115,18 +116,18 @@ A quiet player who made no discoveries still gets a full ending. No forced resta
 - Safety, support, real exit, help, navigation and ordinary exit controls retain precedence. Inside the fake shell, use its existing parser and ledger file only. Do not route BASIC or other secret commands to an interpreter.
 - After controls and size checks at the ordinary prompt, resolve an immediate secret reply first, then exact secret commands, then the existing conversation rules. Expire the preceding one-turn cue on interruption. Preserve blank-input Vista behavior. Repeating a completed secret uses its authored retired response, without a fresh award.
 - Secret-only actions count once and keep the current mood. Break provocation and low-effort streaks. Avoid consuming the next ordinary response from a shuffle bag. Existing qualifying conversation still updates mood and score exactly once.
-- On entering support, clear pending secrets, the ledger and special ending eligibility. Preserve credited points and spent score keys. Never show a joke, report or special farewell in support. A deliberate resume can start fresh discoveries without recovering earlier private material. Ctrl+C and EOF retain the existing immediate exit paths.
+- On entering support, clear pending secrets and cues. Keep earned titles, credited points and spent score keys. Never show a joke, report or special farewell in support. After a deliberate resume, `review` and the special farewell work again and new discoveries can be made. Ctrl+C and EOF retain the existing immediate exit paths.
 - Keep state local to one engine. Store only controlled IDs, counters and cues. Reuse the existing terminal I/O and fictional path helpers. All authored dialogue, ledger titles and file contents go through the existing content checks. No dependencies, network, account, persistence, audio or animation.
 
 ## 6. Acceptance criteria
 
-- [ ] Each secret is reachable with mixed case and surrounding spaces. Near misses, unrelated sentences, interruptions, late responses and repeated attempts cannot grant unearned titles.
-- [ ] Run the breakfast exchange with zero, one, two and more intervening turns. Verify early checks, blanks, repeated lines and commands cannot advance it.
-- [ ] Verify every title independently and in combination. Preserve unlock order, exclude duplicates and never award extra buttons for a title.
-- [ ] Check the ledger before and after shell entry, from a subdirectory, after a spoken return, after support and in a new session. No shell line is saved or echoed.
-- [ ] Exercise all ending priorities, including overlapping routes, a plain session, and a real exit while still in the fictional shell.
-- [ ] Assert exact turn counts and totals. A v0.4.1 conversation without new secret commands retains its score even when it earns a new farewell. Confirm deterministic replay, full dialogue reachability and all content checks.
-- [ ] Keep previous transcripts as historical records. Publish one seeded nostalgia route and one earned-respect route, each with replay tests.
+- [x] Each secret is reachable with mixed case and surrounding spaces. Near misses, unrelated sentences, interruptions, late responses and repeated attempts cannot grant unearned titles.
+- [x] Run the breakfast exchange with zero, one, two and more intervening turns. Verify early checks, blanks, repeated lines and commands cannot advance it.
+- [x] Verify every title independently and in combination. Preserve unlock order, exclude duplicates and never award extra buttons for a title.
+- [x] Check the ledger before and after shell entry, from a subdirectory, after a spoken return, after support (titles kept) and in a new session. No shell line is saved or echoed.
+- [x] Exercise all ending priorities, including overlapping routes, a plain session, and a real exit while still in the fictional shell.
+- [x] Assert exact turn counts and totals. A v0.4.1 conversation without new secret commands retains its score even when it earns a new farewell. Confirm deterministic replay, full dialogue reachability and all content checks.
+- [x] Keep previous transcripts as historical records. Publish one seeded nostalgia route and one earned-respect route, each with replay tests.
 - [ ] Playtest with a first-time player and a returning player. Record which clues they noticed without help, when they felt surprised, and whether they wanted another session.
 
 **Out of scope:** permanent profiles, online leaderboards, a real shell, a BASIC interpreter and presentation effects. Terminal polish remains with SPEC-006.

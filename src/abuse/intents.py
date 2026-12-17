@@ -434,7 +434,11 @@ def relationship_topic(text: str) -> str | None:
 
 def confession_reply(text: str) -> str | None:
     phrase = text.strip(" .!?")
-    if phrase in {"i'd argue with you again too", "i would argue with you again too", "me too"}:
+    if re.fullmatch(
+        r"(?:i'?d|i would) argue with you again(?: too)?|(?:i would|i'?d) too|me too|same(?: here)?|"
+        r"likewise|ditto|(?:the )?feeling(?:'s| is) mutual|right back at you|back at you",
+        phrase,
+    ):
         return "mutual"
     if phrase in {"that was sweet", "that's sweet", "how sweet", "that was nice", "i read your file"}:
         return "temporary"

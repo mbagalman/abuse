@@ -83,7 +83,8 @@ def test_fake_shell_commands_and_directory_navigation() -> None:
 
     # README.txt
     readme = eng.respond("cat README.txt")
-    assert readme.message == "You weren't supposed to get this far."
+    assert "You weren't supposed to get this far." in readme.message
+    assert "review" in readme.message
 
     # whoami, cls, help, rm excuses.log
     assert eng.respond("WHOAMI").message == fake_shell.FAKE_SHELL_WHOAMI

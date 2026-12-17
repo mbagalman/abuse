@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from abuse import fake_shell, responses
+from abuse import discoveries, fake_shell, responses
 from abuse.engine import Engine
 
 SEEDS = range(12)
@@ -22,7 +22,7 @@ def _after(*lines: str, seed: int = 42) -> Engine:
 # --- Every authored line can appear ---
 
 # Printed by the CLI rather than the engine, or not dialogue at all.
-_NOT_ENGINE_DIALOGUE = {"BANNER", "INTERRUPT_EXIT_LINE", "EOF_EXIT_LINE", "MOODS", "ROOT_PATH"}
+_NOT_ENGINE_DIALOGUE = {"BANNER", "INTERRUPT_EXIT_LINE", "EOF_EXIT_LINE", "MOODS", "ROOT_PATH", "LEDGER_FILENAME", "ENDING_PRIORITY"}
 
 _SETUPS: tuple[tuple[str, ...], ...] = (
     (),
@@ -44,6 +44,8 @@ _REMARKS = (
     "windows vista", "why", "are you there", "3+5", "2+2", "tell me a joke", "i'm so stupid", "my printer broke",
     "", "no", "7", "asdfgh", "SHOUTING ABOUT CLOUDS", "x" * 501, "exit", "help", "i feel hopeless", "my dad died",
 )  # fmt: skip
+TOAST = ("toaster", "still a toaster", "come on, toaster", "toaster!", "dark")
+CONTRADICTION = ("you're a script", "that's an if statement", "you just admitted it")
 _SCRIPTS: tuple[tuple[str, ...], ...] = (
     *((a, "a", "b", "what do you want", "sorry") for a in ("toaster", "calculator", "printer", "microwave")),
     *((*[a] * 4, f"still a {a}", "hm", "um", "are you still there") for a in ("toaster", "calculator", "printer", "microwave")),
@@ -86,6 +88,16 @@ _SCRIPTS: tuple[tuple[str, ...], ...] = (
     *(("nice one", "i mean it", "exit", "cat do_not_open.txt", line)
       for line in ("you like me", "that was sweet", "I'd argue with you again too")),
     ("", "", "", "exit", "type idle_report.txt"),
+    # SPEC-005 secrets, the ledger and every ending
+    ("review",),
+    ("list", "run", "list", "have you tried rebooting", "did it help", "have you tried rebooting", "review"),
+    *((*TOAST, "butter", "is it ready", "hello", "lol", *extra, "toast?", "toast?", "review", "really exit")
+      for extra in ((), ("hi",))),
+    ("list", "run", "really exit"),
+    ("exit", "you fooled me", "review", "really exit"),
+    ("nice one", "no angle", "review"),
+    (*CONTRADICTION, "really exit"),
+    (*CONTRADICTION, "exit", "type do_not_open.txt", "same", "review", "really exit"),
 )
 
 
@@ -102,7 +114,7 @@ def _lines(value: object) -> set[str]:
 def test_every_authored_line_can_reach_the_player() -> None:
     authored = {
         line
-        for module in (responses, fake_shell)
+        for module in (responses, fake_shell, discoveries)
         for name, value in vars(module).items()
         if name.isupper() and not name.startswith("_") and name not in _NOT_ENGINE_DIALOGUE
         for line in _lines(value)

@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from abuse import fake_shell, responses
+from abuse import discoveries, fake_shell, responses
 from abuse.cli import run_cli
 from abuse.engine import Engine
 
@@ -38,7 +38,7 @@ def _all_authored_strings() -> list[tuple[str, str]]:
     """Collect every string in the response modules, so a new constant can't be missed."""
     return [
         (f"{module.__name__}.{name}", text)
-        for module in (responses, fake_shell)
+        for module in (responses, fake_shell, discoveries)
         for name, value in vars(module).items()
         if not name.startswith("__")
         for text in _strings_in(value)
