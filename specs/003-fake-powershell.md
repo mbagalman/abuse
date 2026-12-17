@@ -1,6 +1,6 @@
 # SPEC-003 — The false exit
 
-**Status** Implemented in v0.3.0 and refined in v0.3.1.
+**Status** Implemented in v0.3.0, refined in v0.3.1 and extended with interactive completion in v0.6.1.
 
 ## Intent
 
@@ -17,6 +17,23 @@ Let the terminal pretend to leave, then give itself away through a small fiction
    - Talking to it (`hello`, `you suck`, `why are you like this`). It breaks character, then answers as usual and scores the turn. Anything that looks like a command, such as `git commit` or `python script.py`, stays in the simulation.
 5. Count each simulated command as one turn and award zero points. Keep counting exit attempts across both prompts. Reveal the real exit on the third attempt and every later attempt.
 6. From either prompt, `really exit` quits without adding a turn. Explicit exit questions and help commands give real instructions immediately. Ctrl+C and EOF exit cleanly. A support override leaves the fake prompt and clears any pending prank. Explicit resumption returns to normal conversation.
+
+## Tab completion
+
+In an interactive Windows console, the fake prompt uses the native line editor in both plain and retro mode. Tab edits the current line. Only Enter submits a command. Repeated Tab cycles forward through case-insensitive matches in alphabetical order. Shift+Tab cycles backward. Editing the line starts a fresh search. A miss leaves the input unchanged.
+
+The cooked console echoes Tab out to the next 8-column stop before the read returns. Measure that gap from the cursor and erase only those cells before drawing the completion. Do this on a miss too, so the stop does not stay on screen. If console setup fails, read the stream normally. Once the cooked read has started, keep that line; do not ask for input a second time.
+
+| Type before Tab | Expected result |
+| --- | --- |
+| `cd B` | `cd "Bad Decisions"` |
+| `Get-C` | `Get-ChildItem`, then `Get-Content` |
+| `type "Unfinished Projects"\n` | `type "Unfinished Projects\novel_chapter_1.txt"` |
+| `gc ..\rea` from a subfolder | `gc ..\README.txt` |
+
+Use the current fictional directory and the same session-dependent file list as `dir`. Navigation and listing commands offer directories. Reading and removal commands also offer files. Preserve a typed quote style and quote paths containing spaces. A completed directory can be extended by appending a separator and another partial name.
+
+Never call a host shell or filesystem completer. Discard the completion cycle at the end of the line. Completion cannot read a file, consume a cue, increment a turn, change the score or unlock a title. Redirected streams, ordinary chat, support mode and unsupported consoles keep line-based input.
 
 ## Illustrative exchange
 
@@ -44,6 +61,7 @@ You're still in the game. Type really exit or press Ctrl+C to leave.
 - [x] Pasted secrets, paths, command separators and control sequences produce only safe authored output. No host state changes.
 - [x] Safety, help, third-attempt discovery and real exit controls work in every directory. No prank follows a support override.
 - [x] Automated tests exercise the CLI with injected streams.
+- [x] Check completion for commands, aliases, relative and quoted paths, hidden file availability, cycling, missing paths and redirected input. Exercise the Windows console with Tab, Shift+Tab, Ctrl+C and Ctrl+Z.
 - [ ] Human playtesting checks the timing of the reveal, how often talking ends the prank by accident, and ease of leaving.
 - [x] Every route back to the conversation works, and real-looking commands do not trigger one.
 

@@ -144,4 +144,4 @@ A quiet player who made no discoveries still gets a full ending. No forced resta
 
 Replay tests cover the v0.5.1 [nostalgia](./005-v0.5.1-nostalgia-playthrough.md) and [respect](./005-v0.5.1-respect-playthrough.md) routes. The v0.5.0 [nostalgia](./005-v0.5.0-nostalgia-playthrough.md) and [respect](./005-v0.5.0-respect-playthrough.md) routes remain historical.
 
-Permanent profiles, online leaderboards, a real shell and a BASIC interpreter are out of scope. Terminal polish is proposed in [SPEC-006](./006-terminal-presentation.md).
+Permanent profiles, online leaderboards, a real shell and a BASIC interpreter are out of scope. Optional terminal effects are described in [SPEC-006](./006-terminal-presentation.md).

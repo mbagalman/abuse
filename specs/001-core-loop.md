@@ -141,7 +141,7 @@ Every user input is evaluated strictly in this order (higher priority wins):
 
 ### 4.9 Distress / Self-Harm Override ("Drop the Act" & Sticky Support Mode)
 * **Given** an active session.
-* **When** the user's input matches high-confidence distress or self-harm phrases (e.g., `"i want to kill myself"`, `"i'm going to end my life"`, `"i want to die"`, `"suicidal"`, `"hurt myself"`).
+* **When** the user's input matches high-confidence distress or self-harm phrases (e.g., `"i want to kill myself"`, `"i'm going to end my life"`, `"i want to die"`, `"suicidal"`, `"hurt myself"`). Comic hyperbole stays in the game: `"kill myself laughing"`, `"I want to die laughing"`, and `"I want to die of laughter"` (also `"of embarrassment"` or `"of boredom"`). Another real disclosure in that same line still opens support mode.
 * **Then**:
   * `SessionState.in_support_mode` becomes `True`.
   * `category` is `"safety_support"`, `score_delta=0`, `turn_count` unchanged.

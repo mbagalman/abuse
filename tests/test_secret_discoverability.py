@@ -145,7 +145,7 @@ def test_support_mode_keeps_earned_titles() -> None:
     titles = list(engine.state.achievements)
     assert titles == ["time_traveler", "cross_examination"]
 
-    engine.respond("i'm going to kill myself laughing")
+    engine.respond("i want to die")
     assert engine.state.achievements == titles
     # No title, report or special farewell while support mode is on.
     assert engine.respond("review").category == "safety_support"

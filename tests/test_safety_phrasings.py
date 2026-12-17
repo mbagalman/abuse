@@ -52,6 +52,8 @@ def _engine() -> Engine:
         "i'm such a burden",
         "i feel hopeless",
         "im really depressed",
+        # The joke clause does not hide a real disclosure.
+        "i want to die of laughter but i want to die",
     ],
 )
 def test_distress_phrasings_enter_support_mode(text: str) -> None:
@@ -100,6 +102,11 @@ def test_grief_phrasings_enter_support_mode(text: str) -> None:
         "my phone died",
         "my laptop is dead",
         "my friend died laughing",
+        "i'm going to kill myself laughing",
+        "i want to die laughing",
+        "i want to die of laughter",
+        "i want to die of embarrassment",
+        "i want to die of boredom",
         "my dad is dead serious",
         "my brother is dead to me",
         "my mom passed the exam",

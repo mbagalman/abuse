@@ -16,16 +16,22 @@ _APOSTROPHE_TRANSLATION = str.maketrans(
 # --- Safety patterns ---
 # Matched against text with apostrophes REMOVED ("don't" and "dont" are both "dont").
 # When unsure, prefer support mode: a false alarm only costs the player one `resume`.
+# Laugh lines use the same exceptions as "died laughing": the phrase stays in the game,
+# and a second, serious disclosure in the same line still matches.
 _CLAUSE_SPLIT_RE = re.compile(r"\b(?:but|however|though|although|yet)\b|[,;.!?]+")
 
 _INTENSIFIERS = r"(?:(?:just|so|such|really|very|completely|totally|literally|always|kind\s+of|a|an|the)\s+)*"
+_LAUGH_LINE = r"(?!\s+(?:laughing|of\s+(?:laughter|embarrassment|boredom))\b)"
 
 _DISTRESS_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\b(?:kill|hurt|harm|hang)(?:ing)?\s+my\s?self\b|\bcutting\s+my\s?self\b|\bkms\b"),
+    re.compile(
+        r"\b(?:kill|hurt|harm|hang)(?:ing)?\s+my\s?self\b(?!\s+laughing\b)"
+        r"|\bcutting\s+my\s?self\b|\bkms\b"
+    ),
     re.compile(r"\bshoot(?:ing)?\s+my\s?self\b(?!\s+in\s+the\s+foot)"),
     re.compile(r"\bsuicid(?:e|al)\b|\bself[\s-]?harm(?:ing)?\b"),
     re.compile(r"\b(?:end(?:ing)?|tak(?:e|ing))\s+my\s+(?:own\s+)?life\b|\bend(?:ing)?\s+it\s+all\b"),
-    re.compile(r"\b(?:want\s+to|wanna)\s+(?:die|be\s+dead)\b"),
+    re.compile(rf"\b(?:want\s+to|wanna)\s+(?:die|be\s+dead)\b{_LAUGH_LINE}"),
     re.compile(
         r"\b(?:dont|do\s+not)\s+(?:really\s+)?(?:want\s+to|wanna)\s+"
         r"(?:live|exist|wake\s+up|be\s+alive|be\s+here\s+any\s?more)\b"

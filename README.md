@@ -11,14 +11,35 @@ A toaster? I have sixteen logical processors and you're comparing me to an appli
 
 ## Play
 
-You need Python 3.11 or later. There is nothing else to install.
+**v0.6.1** runs offline on Python 3.11 or later. From the repository root, install the game in editable mode with the following commands.
 
 ```text
-pip install -e .
+python -m pip install -e .
 abuse
 ```
 
-To run it without installing, set `PYTHONPATH` to `src` and run `python -m abuse`.
+To play directly from the checkout in PowerShell, use these two lines.
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m abuse --retro
+```
+
+### Pick your presentation
+
+| Installed command | Python module | What you'll see |
+| --- | --- | --- |
+| `abuse` | `python -m abuse` | Plain text and instant replies |
+| `abuse --retro` | `python -m abuse --retro` | Vintage startup card, color where supported, rare pauses and at most one comic glitch |
+| `abuse --retro --instant` | `python -m abuse --retro --instant` | Vintage card and optional color, with all pauses and glitches off |
+| `abuse --retro --no-color` | `python -m abuse --retro --no-color` | Vintage card and comic timing in unstyled text |
+| `abuse --retro --instant --no-color` | `python -m abuse --retro --instant --no-color` | Vintage card only |
+| `abuse --plain` | `python -m abuse --plain` | Force the default presentation, even alongside `--retro` |
+| `abuse --help` | `python -m abuse --help` | Show the options and quit |
+
+Retro mode keeps the same dialogue, scoring and endings. The startup joke varies and fits 40 columns. Four possible pauses add up to at most 1.2 seconds per game. Support conversations are always plain and immediate.
+
+**Missing color or the retro card?** Use an interactive terminal. Redirecting either input or output, or setting `TERM=dumb`, selects plain mode. A nonempty `NO_COLOR` disables color. On Windows the game only uses color if the console already has virtual terminal processing enabled. It leaves your settings alone.
 
 ## Keep score
 
@@ -29,6 +50,12 @@ Some exchanges also earn hidden titles and change the computer's farewell. Liste
 ## Leave
 
 Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke. Ask for `help` or say "I want to leave" for the real instructions. If the prompt changes, type `back` to keep playing. Don't paste private information into the game.
+
+### Exploring the fake PowerShell
+
+At the simulated `PS C:\Users\Player>` prompt in an interactive Windows console, try typing `cd B` and pressing **Tab**. The game fills in `cd "Bad Decisions"`. Press **Enter** to change folders. Type `cd ..` to come back.
+
+Tab also completes commands, aliases and fictional filenames. Try `Get-C` or `type R`. Press **Tab** again to cycle through matches or **Shift+Tab** to go backward. Only the game's fictional directory is searched. Completion works in plain and retro modes. Other platforms, redirected streams and consoles without Windows line editing keep ordinary text input.
 
 ## Before you play
 
@@ -51,7 +78,9 @@ ruff check src tests
 | [specs/](./specs) | One spec per feature, plus sample playthroughs |
 | v0.5.1 playthroughs | Tested [nostalgia](./specs/005-v0.5.1-nostalgia-playthrough.md) and [mutual respect](./specs/005-v0.5.1-respect-playthrough.md) routes with spoilers |
 | [SPEC-005](./specs/005-discoveries-and-endings.md) | Secrets, achievements and seven special farewells |
-| [SPEC-006 draft](./specs/006-terminal-presentation.md) | Proposed retro terminal presentation for review |
-| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `moods.py` (temperament), `scoring.py` (awards), `discoveries.py` (secrets and endings), `responses.py` (jokes), `fake_shell.py` (the false exit) |
+| [SPEC-006](./specs/006-terminal-presentation.md) | Retro presentation and accessibility rules |
+| [SPEC-007 draft](./specs/007-comedy-and-playtesting.md) | Proposed comedy and playtesting release |
+| [Future development](./future-development.md) | Blue-and-white screen concept, other palettes, distribution and v1.0 goals |
+| [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `moods.py` (temperament), `scoring.py` (awards), `discoveries.py` (secrets and endings), `responses.py` (jokes), `fake_shell.py` (the false exit), `shell_input.py` (Tab completion), `presentation.py` (terminal effects) |
 
 If the game mocks something it shouldn't have, add the phrase to `tests/test_safety_phrasings.py` first, then fix the pattern.

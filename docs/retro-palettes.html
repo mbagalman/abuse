@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verbal Abuse · Terminal palette study</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f6f3ec; color: #17253b; font: 1rem/1.5 system-ui, sans-serif }
+main { max-width: 62rem; margin: auto; padding: clamp(1rem, 4vw, 3rem) }
+header, footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap }
+header { border-bottom: 1px solid #a6adb4; padding-bottom: .85rem }
+header, footer, .caption { font: bold .78rem/1.5 Consolas, monospace; letter-spacing: .05em }
+a { color: inherit; text-underline-offset: .2em }
+h1 { font: bold clamp(2rem, 5vw, 3.4rem)/1.05 Georgia, serif; margin: 1.4rem 0 .5rem; letter-spacing: -.035em }
+p { margin: 0 0 1.6rem; max-width: 63ch }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+legend { font-weight: 650; margin-bottom: .5rem; padding: 0 }
+input { position: absolute; opacity: 0; width: 1px; height: 1px }
+label { display: inline-flex; align-items: center; gap: .55rem; padding: .45rem .85rem; margin: 0 .2rem .55rem 0;
+        font-size: .9rem; border: 1px solid #a6adb4; border-radius: .3rem; cursor: pointer }
+label::before { content: ""; width: 1rem; height: 1rem; border: 1px solid #81878f; border-radius: 50%; background: var(--dot) }
+input:checked + label { background: #fff; box-shadow: inset 0 0 0 1px; border-color: currentColor; font-weight: 650 }
+input:focus-visible + label { outline: .2rem solid #1563ba; outline-offset: 3px }
+.screen { background: var(--bg); color: var(--ink); border-radius: .65rem; padding: clamp(1rem, 3vw, 2.2rem);
+          margin-top: .5rem; border: 1px solid #17253b; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1rem }
+#blue:checked ~ .screen { --bg: #123b91; --ink: #f4f7ff }
+#classic:checked ~ .screen { --bg: #15191e; --ink: #f6f6f6; --accent: #70dae4; --ready: #f4d361 }
+#green:checked ~ .screen { --bg: #071710; --ink: #94f5ac }
+#amber:checked ~ .screen { --bg: #211607; --ink: #ffd082 }
+#plain:checked ~ .screen { --bg: #fff; --ink: #17253b }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: clamp(.88rem, 2vw, 1.12rem)/1.35 Consolas, "Courier New", monospace }
+b { font-weight: inherit; color: var(--accent, inherit) }
+.ready { color: var(--ready, inherit) }
+.caption { align-self: end; text-align: right }
+.caption span { display: none }
+#blue:checked ~ .screen .blue, #green:checked ~ .screen .green, #amber:checked ~ .screen .amber,
+#plain:checked ~ .screen .plain, #classic:checked ~ .screen .classic { display: block }
+footer { margin-top: 1rem; font-weight: normal }
+@media (max-width: 45rem) { .screen { grid-template-columns: 100% } .caption { text-align: left } }
+@media (forced-colors: active) { input:checked + label { border: 3px double Highlight } }
+</style>
+</head>
+<body>
+<main>
+<header><span>VERBAL ABUSE &nbsp; / &nbsp; DESIGN STUDY</span><a href="../future-development.md">Future development</a></header>
+<h1>Which screen feels like 1981?</h1>
+<p>Compare the same conversation in five palettes. The blue-and-white screen is a proposal. Classic and Plain illustrate two possible terminal defaults.</p>
+<fieldset>
+<legend>Choose a palette</legend>
+<input id="blue" type="radio" name="palette" checked><label for="blue" style="--dot:#123b91">Blue and white</label>
+<input id="classic" type="radio" name="palette"><label for="classic" style="--dot:#15191e">Classic</label>
+<input id="green" type="radio" name="palette"><label for="green" style="--dot:#94f5ac">Green</label>
+<input id="amber" type="radio" name="palette"><label for="amber" style="--dot:#ffd082">Amber</label>
+<input id="plain" type="radio" name="palette"><label for="plain" style="--dot:#fff">Plain</label>
+<div class="screen">
+<pre><b>ABUSE (21st-Century Edition)</b>
+Inspired by Don't Ask Software (1981)
+A joke program. Expect insults.
+
+MEMORY TEST     PASSED
+SPEECH TEST     S.A.M. HAS THE NIGHT OFF
+HUMILITY        DEVICE NOT FOUND
+<span class="ready">READY</span>
+
+Exit with really exit or Ctrl+C.
+
+<b>&gt;</b> How was your day?
+I spent most of it waiting for a key.
+
+<b>&gt;</b> Which one?
+Any.
+
+<b>&gt;</b> <span aria-hidden="true">█</span></pre>
+<div class="caption">
+<span class="blue">BLUE AND WHITE<br>#F4F7FF ON #123B91</span>
+<span class="classic">CLASSIC<br>CYAN AND YELLOW ACCENTS</span>
+<span class="green">GREEN<br>#94F5AC ON #071710</span>
+<span class="amber">AMBER<br>#FFD082 ON #211607</span>
+<span class="plain">PLAIN<br>UNSTYLED TEXT</span>
+</div>
+</div>
+</fieldset>
+<footer><span>Sample dialogue from the SPEC-007 draft. This preview accepts no game input.</span><span>40-COLUMN STUDY</span></footer>
+</main>
+</body>
+</html>

@@ -18,6 +18,7 @@ Turn *Abuse* from an obnoxious random-insult dispenser into a computer that **li
    * **Serious self-directed despair** (*"I'm worthless"*, *"I hate myself"*) and bad feelings (*"I feel terrible"*) trigger `safety_support`.
    * **Mild self-insults** (*"I'm so stupid"*) go to `intent_self_deprecation`, checked before every other intent. The computer never agrees with them, and they never count as `repeat` or start the Insult → Apology combo.
    * **Remorse** (*"I feel terrible about calling you that"*) is `intent_apology`, not a disclosure.
+   * **Comic hyperbole** (*"kill myself laughing"*, *"I want to die of laughter / embarrassment / boredom"*) stays in the game, using the same exceptions as *"died laughing"*. A real disclosure later in the line still triggers `safety_support`.
    * **Entering support mode** clears `last_intent` and `last_bot_cue`, so no pending joke fires after `resume`.
 2. **Plain Requests to Leave:** *"I want to leave"*, *"let me go"* and `help` get real exit instructions. *"How do I get out of debt"* and *"I want to leave my job"* do not.
 3. **Tighter Exit-Help Recognition:** Require exit-help phrasing to target exiting/quitting/closing the game/app or being let out—so questions like *"how do I stop you from repeating yourself?"* do not falsely trigger exit instructions.

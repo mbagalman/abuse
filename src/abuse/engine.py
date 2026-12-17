@@ -27,6 +27,7 @@ class TurnResult:
     category: str
     score_delta: int = 0
     should_exit: bool = False
+    delivery: str | None = None
 
 
 @dataclass
@@ -135,6 +136,14 @@ class Engine:
         if self.state.in_fake_shell:
             return fake_shell.format_prompt(self.state.fake_shell_cwd)
         return "> "
+
+    def shell_completions(self, line: str) -> tuple[str, ...]:
+        """Offer names for the live fake prompt without resolving a turn."""
+        if not self.state.in_fake_shell or len(line) > MAX_INPUT_LENGTH:
+            return ()
+        return fake_shell.completions(
+            line, self.state.fake_shell_cwd, self._shell_records(), self.state.fake_shell_ledger
+        )
 
     def _shell_records(self) -> set[str]:
         """Expose only authored event keys and fixed mood file key to the simulation."""
@@ -505,6 +514,8 @@ class Engine:
         message: str,
         score_delta: int,
         cue: str | None = None,
+        *,
+        delivery: str | None = None,
     ) -> TurnResult:
         """Record an ordinary turn after the scoring decision."""
         self.state.turn_count += 1
@@ -528,7 +539,12 @@ class Engine:
             and (category.startswith("intent_") or category in {"fallback", "confession_callback", "shell_discovery"})
         ):
             mem.breakfast_wait_turns += 1
-        return TurnResult(message=message, category=category, score_delta=score_delta)
+        return TurnResult(
+            message=message,
+            category=category,
+            score_delta=score_delta,
+            delivery=delivery,
+        )
 
     def _handle_followup(self, reply: str, normalized: str, shouted: bool) -> TurnResult:
         """Handle immediate cue follow-ups with SPEC-004 bonus scoring and moods."""
@@ -543,10 +559,15 @@ class Engine:
 
         delta = scoring.followup(self.state, reply)
         moods.advance(self.state, f"followup:{reply}", shouted=shouted, delta=delta)
+        delivery: str | None = None
         if reply == "branch_contradiction" and delta == 5:
-            discoveries.unlock(self.state, Achievement.CROSS_EXAMINATION)
+            if discoveries.unlock(self.state, Achievement.CROSS_EXAMINATION):
+                delivery = "pause_cross_examination"
         elif reply == "sincere" and delta == 3:
-            discoveries.unlock(self.state, Achievement.GOOD_LISTENER)
+            if discoveries.unlock(self.state, Achievement.GOOD_LISTENER):
+                delivery = "pause_good_listener"
+        elif reply == "welcome" and delta == 1:
+            delivery = "pause_welcome"
         if reply == "branch_rebuttal":
             # If they miss the final move, reopen on the next distinct jab.
             self.state.script_jabs = 0
@@ -562,7 +583,9 @@ class Engine:
             if combined:
                 message = responses.BUTTERED_ORDER
             message = f"{message} {discoveries.BREAKFAST_HINT}"
-        result = self._commit_turn(normalized, "intent_followup", message, delta, next_cue)
+        result = self._commit_turn(
+            normalized, "intent_followup", message, delta, next_cue, delivery=delivery
+        )
         # The order itself never advances the wait.
         if starts_breakfast:
             self.state.memory.breakfast_wait_turns = 0
@@ -630,11 +653,15 @@ class Engine:
         msg = responses.PERSONAL_REPLIES[topic].get(before) if topic else None
         if msg is None:
             msg = self._maybe_intent_callback(intent, normalized) or self._hint(intent, normalized)
+        delivery: str | None = None
         if msg is None:
             if intent == "intent_surrender":
                 msg = self._pick(f"mood_surrender:{voice}", responses.MOOD_SURRENDER_POOLS[voice])
             elif intent == "intent_insult":
                 msg = self._pick(f"mood_challenge:{voice}", responses.MOOD_CHALLENGE_POOLS[voice])
+                # Earlier appliance or rebuttal transitions don't spend the renderer's one glitch.
+                if before != "Flustered" and mood == "Flustered":
+                    delivery = "glitch_flustered"
             elif is_jab and self._offers_contradiction(normalized):
                 msg = responses.BRANCHING_LINE
             else:
@@ -650,7 +677,9 @@ class Engine:
             elif msg == responses.BRANCHING_LINE:
                 mem.last_bot_cue = "branching_claim"
 
-        return self._commit_turn(normalized, intent, prefix + msg, delta, mem.last_bot_cue)
+        return self._commit_turn(
+            normalized, intent, prefix + msg, delta, mem.last_bot_cue, delivery=delivery
+        )
 
     def respond(self, raw_text: str) -> TurnResult:
         """Evaluate raw_text strictly according to SPEC-001 through SPEC-005 precedence."""
@@ -768,12 +797,14 @@ class Engine:
             reaction = intents.confession_reply(normalized, immediate=mem.last_bot_cue == "confession")
             if reaction:
                 mem.read_events.remove("confession")
-                if reaction == "mutual":
-                    discoveries.unlock(self.state, Achievement.MUTUAL_RESPECT)
+                delivery: str | None = None
+                if reaction == "mutual" and discoveries.unlock(self.state, Achievement.MUTUAL_RESPECT):
+                    delivery = "pause_mutual_respect"
                 moods.advance(self.state, "confession_callback", shouted=shouted)
                 return self._commit_turn(
                     normalized, "confession_callback", responses.CONFESSION_REPLIES[reaction],
                     scoring.award(self.state, "confession_callback"),
+                    delivery=delivery,
                 )
         intent = intents.classify_intent(normalized)
         if intent is not None:

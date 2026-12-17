@@ -242,11 +242,19 @@ def _render_dir(
     return "\n".join(header + rows)
 
 
+def _unquote_path(arg: str, *, completing: bool = False) -> str:
+    if not arg.startswith(("'", '"')):
+        return arg
+    # Accept both a quoted path and a child appended to a completed folder.
+    quote = arg[0]
+    folder, close, rest = arg[1:].partition(quote)
+    if close and (not rest or rest.startswith(("\\", "/"))):
+        return folder + rest
+    return arg[1:] if completing else arg
+
+
 def _clean_arg(raw_arg: str) -> str:
-    cleaned = _CONTROL_CHAR_RE.sub("", raw_arg).strip()
-    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {'"', "'"}:
-        cleaned = cleaned[1:-1].strip()
-    return cleaned
+    return _unquote_path(_CONTROL_CHAR_RE.sub("", raw_arg).strip()).strip()
 
 
 def _split_command(raw_text: str) -> tuple[str, str]:
@@ -301,6 +309,69 @@ _CLEAR_COMMANDS = frozenset({"cls", "clear", "clear-host"})
 _CD_COMMANDS = frozenset({"cd", "sl", "set-location"})
 _READ_COMMANDS = frozenset({"type", "cat", "gc", "get-content"})
 _REMOVE_COMMANDS = frozenset({"rm", "del", "ri", "remove-item"})
+
+_FILE_COMMANDS = _READ_COMMANDS | _REMOVE_COMMANDS
+_PATH_COMMANDS = _CD_COMMANDS | _DIR_COMMANDS | _FILE_COMMANDS
+_COMMANDS = (
+    _PATH_COMMANDS | _PWD_COMMANDS | _HELP_COMMANDS | _CLEAR_COMMANDS
+    | {"whoami", "exit", "quit", "logout", "back", "play", "resume", "really exit"}
+)
+_CMDLET_NAMES = {
+    "get-childitem": "Get-ChildItem",
+    "get-content": "Get-Content",
+    "get-location": "Get-Location",
+    "get-help": "Get-Help",
+    "clear-host": "Clear-Host",
+    "set-location": "Set-Location",
+    "remove-item": "Remove-Item",
+}
+
+
+def completions(
+    line: str,
+    cwd: tuple[str, ...],
+    records: set[str],
+    ledger_content: str | None = None,
+) -> tuple[str, ...]:
+    """Return complete editable lines, using only names visible in the simulation."""
+    if not line.isascii() or not line.isprintable():
+        return ()
+    head = line.lstrip()
+    indent = line[:len(line) - len(head)]
+    if " " not in head or head.lower().startswith("really "):
+        return tuple(
+            indent + _CMDLET_NAMES.get(name, name)
+            for name in sorted(_COMMANDS) if name.startswith(head.lower())
+        )
+
+    verb, arg = head.split(" ", 1)
+    command = verb.lower()
+    if command not in _PATH_COMMANDS:
+        return ()
+    # Preserve typed command casing and spacing, including an unfinished path.
+    arg = arg.lstrip()
+    prefix = line[:len(line) - len(arg)]
+    quote = arg[0] if arg.startswith(("'", '"')) else ""
+    arg = _unquote_path(arg, completing=True)
+    # Only our fictional home exists above the virtual tree.
+    if arg.lower().startswith("c:") and ROOT_PATH.lower().startswith(arg.replace("/", "\\").lower()):
+        return (f"{prefix}{quote}{ROOT_PATH}{quote}",)
+    boundary = max(arg.rfind("\\"), arg.rfind("/")) + 1
+    parent, partial = arg[:boundary], arg[boundary:].lower()
+    folder = _walk(*_split_path(parent, cwd))
+    if folder is None:
+        return ()
+
+    names = list(_SUBDIRS) if not folder else []
+    if command in _FILE_COMMANDS:
+        names.extend(name for name, _, _ in _files_in(folder, records, ledger_content))
+    matches = []
+    for name in sorted(names, key=str.lower):
+        if name.lower().startswith(partial):
+            path = parent + name
+            mark = quote or ('"' if " " in path else "")
+            matches.append(f"{prefix}{mark}{path}{mark}")
+    return tuple(matches)
 
 # Only recognizable speech can break the illusion. Never search command arguments
 # for chat keywords. Unknown programs get the same treatment as known ones.

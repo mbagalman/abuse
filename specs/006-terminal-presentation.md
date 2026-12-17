@@ -1,8 +1,8 @@
 # SPEC-006 — A little stage fright
 
-**Draft for review · Proposed v0.6.0 · Slice 6 of 6**
+**Implemented · v0.6.1 · Slice 6**
 
-The playable baseline is [v0.5.1](./005-discoveries-and-endings.md). The options and examples below are proposals. No presentation flags ship in v0.5.1.
+v0.6.0 introduced optional terminal effects. v0.6.1 corrects glitch eligibility, adds diagnostic variations and keeps Windows console settings unchanged. The [v0.5.1 game rules](./005-discoveries-and-endings.md) still govern the conversation.
 
 ## 1. What should a player notice?
 
@@ -24,11 +24,11 @@ You're welcome.
 ...Good.
 ```
 
-Try a short hesitation before “You're welcome.” and half a second before “…Good.” Leave the last line alone. No beep, applause or achievement notice. If both pauses feel labored, keep only the second.
+In retro mode the game waits a quarter second before “You're welcome.” and half a second before “…Good.” There is no beep, applause or achievement notice. Ask playtesters whether the first pause helps the second land.
 
-## 2. Decisions for review
+## 2. Presentation choices
 
-| Question | Proposed default | Why |
+| Question | Decision | Why |
 | --- | --- | --- |
 | What happens on a normal launch? | Keep the existing instant, plain transcript. | Existing shortcuts, screen readers, pipes and tests keep working. |
 | How does a player try the new presentation? | One opt-in preset, `--retro`, on both entry points. | Give the whole experience a single switch. |
@@ -39,7 +39,7 @@ Try a short hesitation before “You're welcome.” and half a second before “
 
 ## 3. Launch contract
 
-Support identical arguments for `abuse` and `python -m abuse`. The following commands are examples for the proposed release.
+Both `abuse` and `python -m abuse` accept the same arguments. See the [launch guide](../README.md#pick-your-presentation).
 
 | Command | Startup | Color | Pauses | Glitch |
 | --- | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Support identical arguments for `abuse` and `python -m abuse`. The following com
 | `abuse --retro --instant --no-color` | Vintage | Off | Off | Off |
 
 1. If **either** stream is redirected or lacks a usable `isatty()`, select the existing plain presentation for the whole session. Do the same for `TERM=dumb`. When only color support is uncertain, omit color.
-2. An explicitly selected `--plain` always wins, regardless of flag order. `--instant` and `--no-color` can only remove effects. A nonempty `NO_COLOR` environment setting disables color. Keep environment checks in the CLI.
+2. An explicitly selected `--plain` always wins, regardless of flag order. `--instant` and `--no-color` can only remove effects. A nonempty `NO_COLOR` environment setting disables color. Apply these checks to injected renderers as well. Windows inspects the output handle for existing virtual terminal processing. Other systems check the terminal family. Unknown capabilities fall back to unstyled text. Never change the console mode.
 3. `--help` prints unstyled usage and exits successfully before the banner. Invalid options print brief usage to stderr and return status 2. Neither starts a game. In-game `help` keeps its current behavior.
 4. No preference file, profile, installation prompt, or new dependency. No extra question at startup. No changes to the first player turn or to what counts as a command.
 
@@ -61,19 +61,19 @@ A single static card replaces the existing banner in retro mode. Keep the game t
 ```text
 ABUSE (21st-Century Edition)
 Inspired by Don't Ask Software (1981)
-A joke program that insults you on purpose.
+A joke program. Expect insults.
 
 MEMORY TEST     PASSED
 SPEECH TEST     S.A.M. HAS THE NIGHT OFF
 TACT            0 BYTES FREE
 READY
 
-Type really exit or press Ctrl+C to leave.
+Exit with really exit or Ctrl+C.
 ```
 
-Use short ASCII lines and allow ordinary terminal wrapping. Treat the diagnostics as fixed jokes. Never query real hardware or copy a historical boot screen. The BASIC Easter egg still requires the player to discover it.
+Every startup line fits 40 printable ASCII columns. Choose one fictional diagnostic per launch from TACT, PATIENCE, HUMILITY, SOCIAL SKILLS and SELF-ESTEEM. For example, the last one reads “SELF-ESTEEM     WRITE PROTECTED”. The renderer owns a separate random generator. It never draws from the engine or inspects real hardware. Allow ordinary wrapping during conversation.
 
-Use the terminal's default background and body color. Try cyan for the title and ordinary prompt and yellow for the word READY. Keep the text of both prompts intact. Style each span with a reset before returning control to the player. Never rely on hue to communicate state. Do not recolor player input, the fictional shell, support messages, controls or the session summary.
+Use the terminal's default background and body color. Use cyan for the title and ordinary prompt and yellow for READY where supported. Reset each colored span before returning control to the player. Keep support prompts and messages, the fictional shell, player input, controls and the session summary unstyled. Never rely on hue to communicate state.
 
 Use only basic foreground and reset sequences on terminals known to support them. Avoid cursor movement, erasure, alternate screens, title changes, flashing, and hidden cursor state. Never send terminal escapes to a redirected stream. A narrow terminal should still be usable at 40 columns.
 
@@ -81,7 +81,7 @@ Use only basic foreground and reset sequences on terminals known to support them
 
 Apply a pause **before** a complete authored reply, never between characters. Keep input echo, prompts and the opening immediate. Give the renderer a controlled delivery cue with the resolved reply. Do not match arbitrary message text or draw from the engine's random stream.
 
-| Resolved moment | Proposed delay |
+| Resolved moment | Delay |
 | --- | ---: |
 | First sincere reassurance earns Good Listener | 200 ms |
 | First successful contradiction earns Cross-Examination | 250 ms |
@@ -91,32 +91,39 @@ Apply a pause **before** a complete authored reply, never between characters. Ke
 
 Each cue can pause once per session, for a combined maximum of 1.2 seconds. A spoken return at the fictional prompt may include the Mutual Respect beat. Ordinary simulated commands remain instant. Print an entire reply in one operation whenever practical. No spinner, artificial typing, background worker, input polling or discarded keystrokes.
 
-**Optional glitch for review.** On the first transition into Flustered caused by an ordinary insult, the renderer may add one short, static line above the response.
+**Optional glitch.** The first transition into Flustered caused by an ordinary insult can add one short, static line above the response. The renderer chooses among these five lines.
 
 ```text
 COMPOSURE CHECK ... RETRY
+DIGNITY RESTORE ... FAILED
+ERROR 1981: UNEXPECTED COMPETENCE
+RECALCULATING MORAL SUPERIORITY
+PLEASE WAIT. I HAD A POINT.
 ```
 
-Only the first qualifying transition is eligible. Skip it for any special reply, callback, cue, secret, command or delay. Never replace dialogue or corrupt characters. Give the glitch no gameplay effect. Omit it if a playtest finds it distracting or if it makes the otherwise hidden mood too obvious.
+Only the first qualifying transition is eligible. Entering Flustered earlier through an appliance or rebuttal leaves the glitch available. Skip special replies, callbacks, cues, secrets, commands and delays. The renderer spends the effect once. It never replaces dialogue or corrupts characters. The `--instant` flag disables it.
 
 ## 6. Engineering and exit guarantees
 
-- Parse options in `__main__.py`. Keep `run_cli()` usable with injected streams and its existing plain defaults. Build a small renderer in `presentation.py` with an injectable sleep function and capability flags.
-- The engine continues to own rules, content selection, score, memory and prompt transitions. If a delivery identifier is needed, give it a neutral default on `TurnResult`. Keep delays, styling and terminal checks outside the engine. The renderer must never read the player's raw line.
+- `__main__.py` passes command-line options to `presentation.parse_args()`. The CLI resolves the requested options against both streams on each launch, including sessions with an injected renderer. A renderer can receive a recording clock and independent random generator.
+- The engine owns rules, content selection, score, memory and prompt transitions. `TurnResult.delivery` defaults to `None`. Delays, styling and terminal checks stay outside the engine. The renderer never reads the player's raw line.
 - Preserve the output order, the compact directory listing and the single fictional shell visit. Keep all new authored text in the content safety checks. No game input may be executed, saved, or embedded into presentation strings.
-- Handle support entry, support replies, resume, help, oversized input, all exits, EOF and Ctrl+C immediately. No effect may precede or follow these responses. Keep any partially printed styling reset. Never print a farewell joke or statistics in support mode.
-- Keep the existing session-wide interrupt handler around startup, the injected wait, printing and input. Ctrl+C during a pause cancels the pending line and ends the session cleanly. Never swallow an interrupt while probing terminal support. No extra prompt or confirmation on shutdown.
+- Handle support entry, support replies, resume, help, oversized input, all exits, EOF and Ctrl+C immediately. Do not attach a pause, glitch or color to these responses. Keep any partially printed styling reset. Never print a farewell joke or statistics in support mode.
+- Keep the session-wide interrupt handler around capability checks, renderer initialization, startup, the injected wait, printing and input. Ctrl+C during a pause cancels the pending line and ends the session cleanly. Never swallow an interrupt while probing terminal support. No extra prompt or confirmation on shutdown.
 - An unsupported color capability falls back to unstyled text. A failed write must never call `respond()` a second time. Preserve plain output for redirected and noninteractive runs, including the existing compact shell layout.
 
 ## 7. Acceptance criteria
 
-- [ ] Exercise both entry points, all combinations in the launch table, conflicting flags in both orders, `--help` and a bad option.
-- [ ] Cover a real console, fake TTY streams, redirected input and output separately, a stream without `isatty()`, `TERM=dumb`, `NO_COLOR` and an unknown color capability. Assert zero escape bytes and zero waits on plain routes.
-- [ ] Replay the [nostalgia](./005-v0.5.1-nostalgia-playthrough.md) and [respect](./005-v0.5.1-respect-playthrough.md) scripts. Compare the engine's replies, prompts, final state, achievements, random state and score across modes. Assert the plain CLI transcript is unchanged. In retro mode, account for the banner, styling and optional glitch separately.
-- [ ] With a recording clock, verify exact delay order, once-only limits and the 1.2-second maximum. Confirm that tests never sleep in real time. An ordinary 20-turn exchange without qualifying moments runs instantly.
-- [ ] Interrupt during the card, a pause, color output, input and the fake shell. Verify clean termination, usable terminal colors and no delayed line after exit. Repeat in support mode. Check EOF and `really exit` at both prompts.
-- [ ] Confirm that no animation, color or cue reveals an unearned title, hides an exit instruction, or decorates a support reply. Check that the glitch occurs at most once and never interrupts a setup or payoff.
-- [ ] Run the full test suite and lint checks. Manually compare Windows Terminal in light and dark themes, plain redirected output, a narrow window and a screen reader.
+- [x] Exercise both entry points, all combinations in the launch table, conflicting flags in both orders, `--help` and a bad option.
+- [x] Cover a real console, fake TTY streams, redirected input and output separately, a stream without `isatty()`, `TERM=dumb`, `NO_COLOR` and an unknown color capability. Assert zero escape bytes and zero waits on plain routes.
+- [x] Replay the [nostalgia](./005-v0.5.1-nostalgia-playthrough.md) and [respect](./005-v0.5.1-respect-playthrough.md) scripts. Compare the engine's replies, prompts, final state, achievements, random state and score across modes. Assert the plain CLI transcript is unchanged. In retro mode, account for the banner, styling and optional glitch separately.
+- [x] With a recording clock, verify exact delay order, once-only limits and the 1.2-second maximum. Confirm that tests never sleep in real time. An ordinary 20-turn exchange without qualifying moments runs instantly.
+- [x] Interrupt during the card, a pause, color output, input and the fake shell. Verify clean termination, usable terminal colors and no delayed line after exit. Repeat input interrupts in support mode. Check EOF and `really exit` at both prompts.
+- [x] Confirm that no animation, color or cue reveals an unearned title, hides an exit instruction, or decorates a support reply. Check that the glitch occurs at most once and never interrupts a setup or payoff.
+- [x] Run the full test suite and lint checks. Check all vintage card variants at 40 columns and confirm a real Windows console retains its original output mode.
+- [ ] Manually compare Windows Terminal in light and dark themes, a narrow window and a screen reader.
 - [ ] Ask a first-time player and a returning player to try twenty exchanges each. Swap which presentation they try first. Record which pause helped a joke, when they wanted the next prompt sooner, and whether the startup made them want to explore. Keep the existing creative acceptance question from the [development plan](../development-plan.md).
+
+The [SPEC-007 draft](./007-comedy-and-playtesting.md) proposes the next playtest. See [future development](../future-development.md) for the blue-and-white display concept.
 
 **Outside this slice** are speech synthesis, full-screen emulation, changing terminal settings, persistent profiles, new score rules, additional endings and any real operating-system interaction by the fictional shell.
