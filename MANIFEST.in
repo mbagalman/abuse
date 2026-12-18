@@ -1,0 +1,5 @@
+include README.md development-plan.md persona.md future-development.md abuse-atari-800-research.md
+include docs/retro-palettes.html
+include tools/check_release.py
+recursive-include specs *.md
+recursive-include tests *.py

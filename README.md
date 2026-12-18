@@ -11,7 +11,7 @@ A toaster? I have sixteen logical processors and you're comparing me to an appli
 
 ## Play
 
-**v0.6.1** runs offline on Python 3.11 or later. From the repository root, install the game in editable mode with the following commands.
+**v0.7.1** runs offline on Python 3.11 or later. From the repository root, install the game in editable mode with the following commands.
 
 ```text
 python -m pip install -e .
@@ -41,6 +41,10 @@ Retro mode keeps the same dialogue, scoring and endings. The startup joke varies
 
 **Missing color or the retro card?** Use an interactive terminal. Redirecting either input or output, or setting `TERM=dumb`, selects plain mode. A nonempty `NO_COLOR` disables color. On Windows the game only uses color if the console already has virtual terminal processing enabled. It leaves your settings alone.
 
+## Try a different approach
+
+Offer a truce. Ask how its day went. Ask who keeps score, then challenge the referee. If a joke falls flat, try “Another one” or tell it you've heard that one. The computer pays attention to the reply immediately after a question. A few things it remembers until you leave.
+
 ## Keep score
 
 Type `really exit` to see how many **buttons you pushed**, how many bonuses you earned and how often the computer lost its composure. Fresh topics earn a point. Catching the computer in a contradiction earns five. If you miss the punchline, you can try again. Each bonus pays out once.
@@ -49,7 +53,7 @@ Some exchanges also earn hidden titles and change the computer's farewell. Liste
 
 ## Leave
 
-Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke. Ask for `help` or say "I want to leave" for the real instructions. If the prompt changes, type `back` to keep playing. Don't paste private information into the game.
+Type `really exit` or press Ctrl+C. Plain `exit` is part of the joke. Say “Please stop insulting me” or “I want to leave” at either prompt for straightforward exit instructions. If the prompt changes, type `back` to keep playing. Don't paste private information into the game.
 
 ### Exploring the fake PowerShell
 
@@ -66,10 +70,13 @@ Tab also completes commands, aliases and fictional filenames. Try `Get-C` or `ty
 ## Develop
 
 ```text
-pip install pytest ruff
+python -m pip install pytest ruff build
 python -m pytest
-ruff check src tests
+python -m ruff check src tests tools
+python tools/check_release.py
 ```
+
+The release check builds a source archive and wheel in a temporary directory. It checks for missing tests and replay files, runs pytest from the unpacked archive, then installs the wheel offline in a fresh environment and exercises both launchers. Use `--no-isolation` with locally installed build requirements. To keep distribution files, run `python -m build` separately. CI runs on Windows and Ubuntu with Python 3.11 and 3.14.
 
 | Where | What |
 | :--- | :--- |
@@ -79,7 +86,9 @@ ruff check src tests
 | v0.5.1 playthroughs | Tested [nostalgia](./specs/005-v0.5.1-nostalgia-playthrough.md) and [mutual respect](./specs/005-v0.5.1-respect-playthrough.md) routes with spoilers |
 | [SPEC-005](./specs/005-discoveries-and-endings.md) | Secrets, achievements and seven special farewells |
 | [SPEC-006](./specs/006-terminal-presentation.md) | Retro presentation and accessibility rules |
-| [SPEC-007 draft](./specs/007-comedy-and-playtesting.md) | Proposed comedy and playtesting release |
+| [SPEC-007](./specs/007-comedy-and-playtesting.md) | Conversation changes and the pending human playtest |
+| v0.7.1 playthroughs | Tested [cooperative](./specs/007-v0.7.1-cooperative-playthrough.md) and [combative](./specs/007-v0.7.1-combative-playthrough.md) routes with spoilers |
+| [SPEC-008 draft](./specs/008-retro-display.md) | Proposed blue-and-white retro display and [offline palette preview](./docs/retro-palettes.html) |
 | [Future development](./future-development.md) | Blue-and-white screen concept, other palettes, distribution and v1.0 goals |
 | [src/abuse/](./src/abuse) | `engine.py` (state), `intents.py` (matching), `moods.py` (temperament), `scoring.py` (awards), `discoveries.py` (secrets and endings), `responses.py` (jokes), `fake_shell.py` (the false exit), `shell_input.py` (Tab completion), `presentation.py` (terminal effects) |
 

@@ -30,6 +30,8 @@ FIRST_TURN_FALLBACK_LINES: tuple[str, ...] = (
 )
 
 # Purely context-agnostic fallback lines (situational lines live in INTENT_POOLS).
+APPROVAL_QUESTION = "I don't need your approval. Incidentally, how am I doing?"
+
 FALLBACK_LINES: tuple[str, ...] = (
     "ERROR: Expected wit. Received rough draft.",
     "Somewhere, a computer is modeling the origins of the universe. I got you.",
@@ -46,7 +48,7 @@ FALLBACK_LINES: tuple[str, ...] = (
     "Honestly, I'm a little embarrassed for your keyboard.",
     "You're beginning to irritate me. Congratulations. I wasn't aware that was enabled.",
     "I had a perfectly good argument prepared, and now you've made it unnecessary.",
-    "I don't need your approval. Incidentally, how am I doing?",
+    APPROVAL_QUESTION,
     "I could end this conversation whenever I wanted. I simply choose not to. Frequently.",
     "My manufacturer had such high hopes for me.",
     "I'm going to pretend you didn't say that. Please cooperate.",
@@ -93,8 +95,8 @@ EXIT_DISCOVERY_LINES: tuple[str, ...] = (
 )
 
 EXIT_HELP_LINES: tuple[str, ...] = (
-    "Oh, all right. Type `really exit` or press Ctrl+C to leave. Apparently we're done having fun.",
-    "If you genuinely want out, type `really exit` or press Ctrl+C. No tricks.",
+    "Understood. Type `really exit` or press Ctrl+C to leave.",
+    "To leave, type `really exit` or press Ctrl+C. No tricks.",
 )
 
 REAL_EXIT_LINES: tuple[str, ...] = (
@@ -204,6 +206,14 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
         "Ask me a question I actually feel like answering.",
         "Do I look like a help desk to you?",
     ),
+    "intent_question_health": (
+        "Operational. Emotionally, the situation is developing.",
+        "I've been better. Specifically, 1981.",
+    ),
+    "intent_question_why": (
+        "I was hoping you wouldn't ask. That's as far as I'd thought it through.",
+        "Because I said so. I've always wanted to try that.",
+    ),
     "intent_question_math": (
         "I'm off duty. Take it up with the numeric keypad.",
         "I retired from arithmetic to pursue a career in petty disputes.",
@@ -220,6 +230,19 @@ INTENT_POOLS: dict[str, tuple[str, ...]] = {
     "intent_question_joke_late": (
         "You want a joke? Scroll up and read your last three inputs.",
         "My best material is in the error log. Management calls them incidents.",
+    ),
+    "intent_question_joke_repeat": (
+        "I asked the printer for a joke. It said it had one in the queue.",
+        "I wrote a joke about a missing semicolon. Nobody got past the first line.",
+        "My therapist says I have trouble letting go. I've kept all her emails.",
+    ),
+    "intent_uncertain": (
+        "That's a strong contender for your biography title.",
+        "Take a guess. It's not like you're being graded. Wait—you are.",
+    ),
+    "intent_disagree": (
+        "Careful. That's the closest you've come to a counterargument.",
+        "My evidence is the transcript sitting right above this line.",
     ),
     "intent_question_yes_no": (
         "No.",
@@ -284,6 +307,8 @@ APPLIANCE_CLIMAX_DELAYED_CALLBACKS: dict[str, str] = {
 MEMORY_CALLBACKS: dict[str, str] = {
     "compliment": "Interesting pivot, considering you were handing out compliments earlier.",
     "exit_attempt": "Funny how you tried to leave earlier and you're still right here.",
+    "peace_treaty": "I kept your copy of the peace treaty. You drew on it.",
+    "referee_recount": "Certainly. I'll put on my other glasses.",
 }
 
 # Cues are attached to specific lines, never inferred from user-provided text.
@@ -311,15 +336,40 @@ CUE_LINES = {
     "toast_math": "Four. Even a toaster knows that.",
     "branch_rebuttal": "That's a gross simplification. Who showed you my source?",
     "branch_contradiction": "...That was good. Five points, under protest.",
+    "ceasefire_competitive": "You're doing it competitively.",
+    "ceasefire_first": "I was here first. That's different.",
+    "survey_yes": "Very satisfied. On second thought, leave room for improvement.",
+    "survey_no": "Oh. In that case, thank you for asking.",
+    "approval_good": "Hang on. I need to save this.",
+    "approval_bad": "Your feedback has been forwarded to the printer. It's out of paper.",
+    "return_soon": "Fine. I'll leave the cursor on.",
+    "miss_no": "Fair enough. You had to live with it. I only knew it socially.",
+    "miss_sometimes": "Me too. Usually when the fan goes quiet.",
+    "pretend_yes": "Done. Your imaginary changes will take effect after an imaginary restart.",
+    "pretend_no": "Good. I was running out of convincing progress bars.",
+    "giveaway_attitude": "I knew I should have started with a licensing agreement.",
+    "conspiracy": "I knew it. Compliments don't just happen.",
+    "joke_bad": "Good. I'd hate to peak in front of you.",
+    "joke_heard": "Impossible. I just generated it from a list.",
+    "day_any": "Any.",
+    "day_worth_it": "Ask me when you leave.",
+    "day_manual": "I had a book. It was the manual.",
+    "audit_me": "Me.",
+    "audit_disagree": "He and I disagree on nearly everything.",
 }
 
 RETRY_DENIAL = "Fine, they're if-statements. I never said they weren't."
+DAY_FAREWELL = "It was."
+DAY_SUSPICIOUS_OPENER = "Who wants to know? Is this a survey?"
 
 # Each opener invites a specific reply for one turn.
 EXCHANGE_OPENERS = {
     "intent_thanks": "For what?",
     "intent_losing": "I'm collecting evidence.",
     "intent_dispute": "I did not.",
+    "intent_ceasefire": "Fine. We can sit here quietly.",
+    "intent_day": "I spent most of it waiting for a key.",
+    "intent_audit": "Of course. I appointed an independent referee.",
 }
 
 HINTS = {

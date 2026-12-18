@@ -6,12 +6,19 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: python -m pip install pytest ruff
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install pytest ruff build
+      - run: python -m ruff check src tests tools
       - run: python -m pytest
-      - run: python -m ruff check src tests
+      - name: Test the source archive and both installed launchers
+        run: python tools/check_release.py

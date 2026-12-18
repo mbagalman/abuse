@@ -65,9 +65,10 @@ Safety verification is woven into **every** slice rather than isolated at the en
 | **4** | [`SPEC-004`](./specs/004-personality-and-scoring.md) | Non-linear personality states (`Smug`, `Annoyed`, `Defensive`, `Flustered`, `Suspicious`, `Bored`, and fleeting `Reluctantly Impressed`), meaningful scoring, and progression |
 | **5** | [`SPEC-005`](./specs/005-discoveries-and-endings.md) | Hidden Easter eggs, a fictional achievement file, running gags and alternate farewells |
 | **6** | [`SPEC-006`](./specs/006-terminal-presentation.md) | Optional retro startup, colors, comic timing, a subtle glitch and a nod to *S.A.M.* |
-| **7** | [`SPEC-007` draft](./specs/007-comedy-and-playtesting.md) | Stronger conversational comedy, delayed callbacks, cooperative play and a human playtest |
+| **7** | [`SPEC-007`](./specs/007-comedy-and-playtesting.md) | Cooperative play, the referee, delayed callbacks and two tested 20-exchange routes |
+| **8** | [`SPEC-008` draft](./specs/008-retro-display.md) | Test a player-selected blue-and-white display, legibility and terminal compatibility |
 
-The original six slices are implemented through v0.6.1. Human playtesting and accessibility checks remain open. See [future development](./future-development.md) for the blue-and-white retro screen, other palettes, Windows distribution and proposed v1.0 criteria.
+The first seven slices are playable in v0.7.1. The [human comedy round](./specs/007-comedy-and-playtesting.md#5-human-playtest) and real-terminal accessibility checks remain open. Keep the display constant during the comedy round. See [future development](./future-development.md) for other palettes, Windows distribution and proposed v1.0 criteria.
 
 ---
 

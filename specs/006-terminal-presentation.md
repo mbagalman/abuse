@@ -124,6 +124,6 @@ Only the first qualifying transition is eligible. Entering Flustered earlier thr
 - [ ] Manually compare Windows Terminal in light and dark themes, a narrow window and a screen reader.
 - [ ] Ask a first-time player and a returning player to try twenty exchanges each. Swap which presentation they try first. Record which pause helped a joke, when they wanted the next prompt sooner, and whether the startup made them want to explore. Keep the existing creative acceptance question from the [development plan](../development-plan.md).
 
-The [SPEC-007 draft](./007-comedy-and-playtesting.md) proposes the next playtest. See [future development](../future-development.md) for the blue-and-white display concept.
+[SPEC-007](./007-comedy-and-playtesting.md) adds two replay tests and a human playtest plan. [SPEC-008](./008-retro-display.md) proposes the blue-and-white display experiment.
 
 **Outside this slice** are speech synthesis, full-screen emulation, changing terminal settings, persistent profiles, new score rules, additional endings and any real operating-system interaction by the fictional shell.

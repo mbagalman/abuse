@@ -73,6 +73,7 @@ _SCRIPTS: tuple[tuple[str, ...], ...] = (
     ("my dad died", "really exit"),
     ("really exit",),
     ("exit", *["java"] * 8),
+    *(("exit", "java", "java", "java", answer) for answer in ("yes", "no")),
     *(("exit", line) for line in fake_shell._DISCOVERIES),
     *(("exit", line) for line in ("back", "hello", "whoami", "help", "cls", "type", "type nope", "type bad decisions")),
     *(("exit", line) for line in ("cd nope", "dir nope", "rm nope", "rm README.txt", "rm excuses.log", "type README.txt")),
@@ -109,6 +110,19 @@ _SCRIPTS: tuple[tuple[str, ...], ...] = (
     ("nice one", "no angle", "review"),
     (*CONTRADICTION, "really exit"),
     (*CONTRADICTION, "exit", "type do_not_open.txt", "same", "review", "really exit"),
+    ("I don't want to argue.", "Okay.", "You started it.", "You are useless.", "hi", "lol", "Are we still friends?"),
+    ("How was your day?", "Which one?", "Was it worth it?", "How was your day?", "Sorry to keep you waiting."),
+    ("How was your day?", "Which?", "Was it worth it?", "really exit"),
+    *(("You're brilliant.", "How was your day?", answer) for answer in ("yes", "no")),
+    *(("i had an atari", "800", answer) for answer in ("sometimes", "no")),
+    *(("hi", "purple clouds", answer) for answer in ("terribly", "pretty well")),
+    ("would you miss me?", "tomorrow"),
+    ("nice one", "a friend"),
+    ("exit", "you're not powershell", "your attitude"),
+    ("how are you?", "what is that?", "tell me a joke", "another one", "that was terrible"),
+    ("tell me a joke", "i've heard that one"),
+    ("Are you keeping score?", "Who?", "That's not independent.", "hi", "lol", "Can I appeal?"),
+    ("I don't know", "idk", "Says who?", "prove it", "Tell me a joke", "Tell me a joke please", "Tell me a joke again"),
 )
 
 

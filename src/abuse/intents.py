@@ -93,9 +93,17 @@ _EXIT_HELP_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"^(?:please[, ]+)?(?:get me out(?: of here)?|(?:stop|end|close) (?:playing|(?:this|the) "
         r"(?:game|program|app))|i (?:just )?want to stop|enough already|"
-        r"stop|stop (?:it|this)|make it stop|leave me alone|i quit|"
+        r"make it stop|leave me alone|i quit|"
         r"how (?:do|can) i get back to (?:my |the )?(?:real |actual )?(?:terminal|powershell|shell|prompt))"
         r"(?:,? please)?[.!?]*$"
+    ),
+    re.compile(
+        r"^(?:please[, ]+)?(?:(?:(?:can|could|would) (?:we|you|i) (?:please )?|i (?:want|need) you to )?"
+        r"stop(?: (?:it|this|now|playing|this game|arguing|(?:insulting|mocking|teasing|abusing|roasting) me|"
+        r"making fun of me|being (?:mean|rude)(?: to me)?))?|"
+        r"i (?:do not|don'?t) want to (?:play(?: this(?: game)?)?|continue|keep playing|do this)"
+        r"(?: any ?more| any longer)?)"
+        r"(?:,? please)?(?:[.!?,]+ i mean it)?[.!?]*$"
     ),
     # A question about the exit is not the exit.
     re.compile(r"^['\"]?really exit['\"]?[.!]*\?[?!.]*$"),
@@ -241,7 +249,12 @@ _LAUGHTER_RE = re.compile(r"\b(lol|lmao|lmfao|rofl|haha+|hehe+|hoho+)\b")
 _QUESTION_START_RE = re.compile(r"^(why|what'?s?|whats|how|when|where|who|can\s+you|do\s+you|are\s+you|is\s+it|will\s+you|have\s+you)\b")
 _YES_NO_START_RE = re.compile(r"^(are\s+you|do\s+you|can\s+you|will\s+you|have\s+you|is\s+it|is\s+that|did\s+you)\b")
 _MATH_RE = re.compile(r"\b\d+\s*[\+\-\*\/]\s*\d+\b")
-_JOKE_REQUEST_RE = re.compile(r"\btell\s+me\s+a\s+joke\b")
+_JOKE_REQUEST_RE = re.compile(
+    r"(?:please[, ]+)?(?:(?:can|could|would|will) you (?:please )?)?"
+    r"(?:(?:tell me |give me )?(?:a|another|one more) joke|tell me something funny|make me laugh|"
+    r"(?:(?:have you )?got |do you have )?(?:any )?(?:more |other )?jokes)"
+    r"(?: again)?(?:,? please)?"
+)
 _BYE_RE = re.compile(r"\b(bye|goodbye)\b")
 
 _KNOWN_ACRONYMS: frozenset[str] = frozenset(
@@ -379,7 +392,59 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
         "you just did", "you just did it again", "you did it again", "there you go again",
     }:
         return "withdraw"
+    if cue == "intent_ceasefire" and answer in {"okay", "ok", "all right", "alright", "deal"}:
+        return "ceasefire_competitive"
+    if cue == "ceasefire_competitive" and answer in {"you started it", "you started this"}:
+        return "ceasefire_first"
+    if cue == "intent_day":
+        if answer in {"which", "which one", "which key", "what key"}:
+            return "day_any"
+        if answer == "sorry to keep you waiting":
+            return "day_manual"
+    if cue == "day_any" and answer == "was it worth it":
+        return "day_worth_it"
+    if cue == "intent_audit" and answer in {"who", "who is it", "who's the referee", "whos the referee"}:
+        return "audit_me"
+    if cue == "audit_me" and answer in {
+        "that's not independent",
+        "thats not independent",
+        "that's cheating",
+        "thats cheating",
+        "you're cheating",
+        "you are cheating",
+        "youre cheating",
+        "that isn't independent",
+        "that isnt independent",
+        "that's not fair",
+        "you can't referee your own game",
+        "you cant referee your own game",
+    }:
+        return "audit_disagree"
+    if cue == "survey":
+        if answer in {"yes", "yes it is", "actually yes", "actually, yes", "maybe"}:
+            return "survey_yes"
+        if answer in {"no", "nope", "no it isn't", "just asking", "i do", "me", "i was just asking"}:
+            return "survey_no"
+    if cue == "joke":
+        if answer in {"that was terrible", "terrible", "that was awful", "that wasn't funny", "not funny"}:
+            return "joke_bad"
+        if answer in {"i've heard that one", "ive heard that one", "i've heard that before", "heard it"}:
+            return "joke_heard"
+    if cue == "approval":
+        if answer in {"pretty well", "well", "great", "good", "very well", "better than expected"}:
+            return "approval_good"
+        if answer in {"bad", "badly", "terribly", "terrible", "awful", "poorly"}:
+            return "approval_bad"
+    if cue == "return_time" and answer in {"tomorrow", "soon", "later", "next week", "in a minute"}:
+        return "return_soon"
+    if cue == "pretend":
+        if answer in {"yes", "yes please", "yes, please", "please do"}:
+            return "pretend_yes"
+        if answer in {"no", "no thanks", "no, thanks"}:
+            return "pretend_no"
     if cue == "shell_giveaway":
+        if answer in {"your attitude", "the attitude", "your personality", "the sarcasm", "your sarcasm"}:
+            return "giveaway_attitude"
         if re.fullmatch(r"(?:it was |the |it was the )?(?:font|prompt|directory listing|files|toaster|folder names)", answer):
             return "giveaway"
         if answer in {"right away", "immediately", "all along", "from the start", "the whole time"}:
@@ -405,6 +470,12 @@ def reply_to_cue(cue: str | None, text: str) -> str | None:
         return "atari_friend"
     elif cue == "atari_friend" and answer in {"yes", "yeah", "i do", "of course", "every day", "i do too"}:
         return "miss_it"
+    elif cue == "atari_friend" and answer in {"no", "nope", "not really", "i don't", "not at all"}:
+        return "miss_no"
+    elif cue == "atari_friend" and answer in {"sometimes", "a little", "occasionally"}:
+        return "miss_sometimes"
+    elif cue == "suspicious" and answer in {"you did", "a friend", "my friend", "your programmer"}:
+        return "conspiracy"
     elif cue in {"suspicious", "skeptical"}:
         if re.fullmatch(
             r"(?:(?:no angle|no one|nobody|nothing|honestly|seriously|no)[.,!]? )?"
@@ -512,6 +583,10 @@ def response_pool(intent: str, text: str, previous_turns: int) -> str:
     if intent == "intent_dismissal" and is_bye_dismissal(text):
         return "intent_dismissal_bye"
     if intent == "intent_question":
+        if text.strip(" .!?") in {"how are you", "how are you doing"}:
+            return "intent_question_health"
+        if text.strip(" .!?") == "why":
+            return "intent_question_why"
         if is_math_question(text):
             return "intent_two_plus_two" if is_two_plus_two(text) else "intent_question_math"
         if is_joke_request(text):
@@ -521,9 +596,16 @@ def response_pool(intent: str, text: str, previous_turns: int) -> str:
     return intent
 
 
+def is_encore(text: str) -> bool:
+    """Only meaningful immediately after the computer actually told a joke."""
+    return text.strip(" .!?").removesuffix(" please").rstrip(",") in {
+        "another", "another one", "one more", "got any others", "any others",
+    }
+
+
 def is_joke_request(normalized: str) -> bool:
     """Return True if normalized text explicitly asks for a joke."""
-    return bool(_JOKE_REQUEST_RE.search(normalized))
+    return bool(_JOKE_REQUEST_RE.fullmatch(normalized.strip(" .!?")))
 
 
 def is_bye_dismissal(normalized: str) -> bool:
@@ -561,12 +643,27 @@ def classify_intent(normalized: str) -> str | None:
     if is_self_deprecation(normalized):
         return "intent_self_deprecation"
     phrase = normalized.strip(" .!?")
+    if is_joke_request(normalized) or phrase in {"how are you", "how are you doing"}:
+        return "intent_question"
     if phrase in {"thanks", "thank you", "thanks for that"}:
         return "intent_thanks"
     if phrase in {"you're losing", "you are losing", "you're losing this argument"}:
         return "intent_losing"
     if phrase in {"you contradicted yourself", "you just contradicted yourself"}:
         return "intent_dispute"
+    if re.fullmatch(r"i (?:don'?t|do not) want to argue(?: any ?more)?", phrase) or phrase in {
+        "can we call a truce", "let's be civil", "lets be civil", "truce", "can we be nice", "let's call a truce",
+    }:
+        return "intent_ceasefire"
+    if phrase in {"how was your day", "how's your day going", "hows your day going", "how was your day today",
+                  "how's your day been", "hows your day been", "how has your day been"}:
+        return "intent_day"
+    if phrase in {"are you keeping score", "who's keeping score", "whos keeping score", "who is keeping score", "do you keep score"}:
+        return "intent_audit"
+    if phrase in {"i don't know", "i dont know", "idk"}:
+        return "intent_uncertain"
+    if phrase in {"no you", "nuh uh", "says who", "prove it"}:
+        return "intent_disagree"
     topic = relationship_topic(normalized)
     if topic is not None:
         if topic in {"feelings", "affection"}:
@@ -620,7 +717,7 @@ def classify_intent(normalized: str) -> str | None:
         return "intent_laughter"
 
     # 6. Generic questions (and math/joke bait)
-    if normalized.endswith("?") or _QUESTION_START_RE.search(normalized) or _MATH_RE.search(normalized) or _JOKE_REQUEST_RE.search(normalized):
+    if normalized.endswith("?") or _QUESTION_START_RE.search(normalized) or _MATH_RE.search(normalized):
         return "intent_question"
 
     return None

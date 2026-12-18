@@ -99,13 +99,17 @@ Avoid falling into repetitive tics (overusing *"Fine."*, *"Really?"*, ellipses, 
 
 *(All lines strictly obey Section 2 of [development-plan.md](./development-plan.md): zero racial, homophobic, transphobic, sexist, ableist, body-shaming, or religious attacks.)*
 
+### Give the player the next line
+
+When the computer asks an earnest question, try answering it aloud. If “no” makes sense, write for the refusal too. A player who doesn't miss their Atari can still get “Fair enough. You had to live with it. I only knew it socially.”
+
+Let the machine give itself away in small doses. After “Was it worth it?” it can stall until the player leaves. Then give it two words, “It was.” Let the summary follow without another jab. When someone asks it to stop, drop the routine immediately and give the real exit instructions.
+
 ---
 
 ## 5. Sample Conversations
 
-> **Reading the Tags & Scores:**
-> * Each turn distinguishes **`[SPEC-001]`** (baseline loop, empty/repeat/long/exit/exit-help handling, generic fallback) from **future slices** (`[SPEC-002]` intent/memory/callbacks, `[SPEC-003]` fake PowerShell, `[SPEC-004]` emotional states & scoring, `[SPEC-005]` Easter eggs & achievements).
-> * Point totals in Samples 1–4 are **illustrative** until `SPEC-004` locks in the full scoring table. Sample 5 strictly uses `SPEC-001` scoring (+1 per ordinary fallback turn, 0 otherwise).
+The samples below are early writing sketches. Their tags identify the feature each turn was meant to illustrate. Their dialogue and point totals are historical. For current, tested sessions see the [cooperative](./specs/007-v0.7.1-cooperative-playthrough.md) and [combative](./specs/007-v0.7.1-combative-playthrough.md) routes. [SPEC-004](./specs/004-personality-and-scoring.md) defines the scoring rules.
 
 ---
 

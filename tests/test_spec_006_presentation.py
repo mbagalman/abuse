@@ -186,7 +186,10 @@ def _extract_script(name: str) -> tuple[int, list[str]]:
 
 @pytest.mark.parametrize(
     "playthrough",
-    ["005-v0.5.1-nostalgia-playthrough.md", "005-v0.5.1-respect-playthrough.md"],
+    [
+        "005-v0.5.1-nostalgia-playthrough.md", "005-v0.5.1-respect-playthrough.md",
+        "007-v0.7.1-cooperative-playthrough.md", "007-v0.7.1-combative-playthrough.md",
+    ],
 )
 def test_plain_and_retro_preserve_identical_engine_state_and_rng(
     playthrough: str,

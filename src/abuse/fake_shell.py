@@ -114,10 +114,11 @@ FAKE_SHELL_RM_DEFAULT = (
 )
 FAKE_SHELL_BAD_DECISIONS_DIR = "Directory listing exceeds available memory."
 FAKE_SHELL_UNKNOWN_CMD = "CommandNotFoundException : That term is not recognized as a cmdlet, function, or viable exit strategy."
+PRETEND_QUESTION = "Would you like me to pretend that worked?"
 UNKNOWN_LINES = (
     FAKE_SHELL_UNKNOWN_CMD,
     "CommandNotFoundException : I was hoping you knew what that meant.",
-    "Would you like me to pretend that worked?",
+    PRETEND_QUESTION,
     "You are rapidly exhausting my ability to impersonate PowerShell.",
 )
 UNKNOWN_LATE = (
@@ -383,6 +384,9 @@ _SENTENCE_RE = re.compile(
 )
 _SHORT_CHAT = frozenset(
     {
+        "truce",
+        "another joke",
+        "make me laugh",
         "hi",
         "hello",
         "hey",
@@ -394,6 +398,10 @@ _SHORT_CHAT = frozenset(
         "whatever",
         "no",
         "yes",
+        "yes please",
+        "yes, please",
+        "no thanks",
+        "no, thanks",
         "ok",
         "okay",
         "meh",

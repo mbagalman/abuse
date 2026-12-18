@@ -117,7 +117,8 @@ On a normal `really exit` from either prompt, take the **first** matching row. P
 | 5 | Caught in the Act | “Next time I'm doing the whole desktop.” |
 | 6 | Good Listener | “You were unusually civil. I haven't decided whether to report it.” |
 | 7 | Technical Support | “Have you tried leaving and coming back again?” |
-| 8 | Everything else | Existing seeded parting shot. |
+| 8 | The [day exchange](./007-comedy-and-playtesting.md) promised an answer and support hasn't cleared it (v0.7.1) | “It was.” |
+| 9 | Everything else | Existing seeded parting shot. |
 
 For an example with overlapping discoveries, start a new game and catch the contradiction in three turns. Immediately enter the shell, read the private file, then say “I'd argue with you again too.” The game should quietly answer “…Good.” On real exit, Mutual Respect wins. The expected result is 6 turns, 10 buttons pushed, 2 bonuses and 1 loss of composure.
 

@@ -1,8 +1,8 @@
 # Future development
 
-**Idea list for review · v0.6.1 baseline**
+**Idea list for review · v0.7.1 baseline**
 
-The next proposed release focuses on [comedy and playtesting](./specs/007-comedy-and-playtesting.md). This page collects later experiments. The current switches are in the [README](./README.md#pick-your-presentation). The examples below introduce no new commands.
+The [retro display draft](./specs/008-retro-display.md) takes the blue-and-white idea into review. Keep its visual comparison separate from the [comedy playtest](./specs/007-comedy-and-playtesting.md). The current switches are in the [README](./README.md#pick-your-presentation).
 
 ## 1. Blue and white, like a home computer
 
@@ -31,7 +31,7 @@ Any.
 >
 ```
 
-The day exchange comes from the SPEC-007 draft. It is useful for judging whether short replies still feel deliberate with a lot of blue space around them.
+The day exchange comes from SPEC-007. It is useful for judging whether short replies still feel deliberate with a lot of blue space around them.
 
 ### What to prototype
 

@@ -230,7 +230,12 @@ def test_ctrl_c_while_printing_exits_cleanly(trigger: str, typed: str, goodbye: 
 
 @pytest.mark.parametrize(
     "name",
-    ["005-v0.5.1-nostalgia-playthrough.md", "005-v0.5.1-respect-playthrough.md"],
+    [
+        "005-v0.5.1-nostalgia-playthrough.md",
+        "005-v0.5.1-respect-playthrough.md",
+        "007-v0.7.1-cooperative-playthrough.md",
+        "007-v0.7.1-combative-playthrough.md",
+    ],
 )
 def test_published_playthroughs_reproduce(name: str) -> None:
     doc = (SPECS / name).read_text(encoding="utf-8")
@@ -239,7 +244,14 @@ def test_published_playthroughs_reproduce(name: str) -> None:
     body = doc.split("```text\n")[1].split("```")[0].strip()
     engine = Engine(random.Random(int(seed_match[1])))
     actual = [engine.opening().message]
+    exchanges = 0
     for prompt, line in re.findall(r"^(> |PS C:\\[^>]*> )(.*)$", body, re.MULTILINE):
         assert engine.prompt == prompt
-        actual.append(f"{prompt}{line}\n{engine.respond(line).message}".rstrip())
+        result = engine.respond(line)
+        if result.category.startswith("intent_") or result.category in {"shell_discovery", "fallback"}:
+            exchanges += 1
+        actual.append(f"{prompt}{line}\n{result.message}".rstrip())
+    if name.startswith("007-"):
+        assert exchanges == 20
+        assert engine.state.turn_count == (24 if "combative" in name else 20)
     assert "\n\n".join(actual) == body
